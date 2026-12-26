@@ -1,0 +1,88 @@
+id = "14_http"
+title = "HTTP services"
+part = "Backend Go"
+summary = 'Build web services with nothing but the standard library. Every framework sits on top of these ideas, so they pay off forever.'
+
+[[exercise]]
+id = "http_handler"
+dir = "01_http_handler"
+title = "Hello, web"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["http_handler.go"]
+concepts = ["http.HandlerFunc", "ResponseWriter", "query parameters", "status codes"]
+docs = ["https://pkg.go.dev/net/http#HandlerFunc", "https://pkg.go.dev/net/http/httptest"]
+hints = [
+  'A handler gets a ResponseWriter to write the answer to, and the Request with everything the client sent.',
+  'Query parameters: `r.URL.Query().Get("name")` gives "" when the parameter is missing.',
+  'Order matters: headers first (`w.Header().Set(...)`), then the status (`w.WriteHeader(400)`), then the body. `http.Error(w, "message", 400)` does all three; `return` after it!',
+]
+
+[[exercise]]
+id = "http_routing"
+dir = "02_http_routing"
+title = "Who handles what?"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["http_routing.go"]
+concepts = ["http.ServeMux", "method patterns", "path wildcards"]
+docs = ["https://go.dev/blog/routing-enhancements", "https://pkg.go.dev/net/http#ServeMux"]
+hints = [
+  'Patterns can contain the method and wildcards: `mux.HandleFunc("GET /books/{id}", h)`. Read the wildcard with `r.PathValue("id")`.',
+  '''The mux answers 404 for unknown paths and 405 for wrong methods all by itself. You don't need to code that.''',
+  '`{path...}` at the end matches all the rest, including slashes. The more specific pattern always wins, whatever the order.',
+]
+
+[[exercise]]
+id = "http_middleware"
+dir = "03_http_middleware"
+title = "Onion layers"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["http_middleware.go"]
+concepts = ["middleware", "wrapping handlers", "context values", "recovering"]
+docs = ["https://pkg.go.dev/net/http#Handler", "https://pkg.go.dev/context#WithValue"]
+hints = [
+  'Middleware takes a handler and returns a new one: `return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { /* before */ next.ServeHTTP(w, r) /* after */ })`.',
+  'RequestID: `ctx := context.WithValue(r.Context(), idKey{}, id)` and pass on `r.WithContext(ctx)`. The key has its own private type so that nobody else can collide with it.',
+  'Recover is what you did in the panics exercise: a deferred function that calls recover() and answers with http.Error(w, ..., 500).',
+  'Chain(h, a, b) must give a(b(h)). So wrap from the last to the first: `slices.Backward`.',
+]
+
+[[exercise]]
+id = "http_client"
+dir = "04_http_client"
+title = "Calling other services"
+kind = "debug"
+mode = "test"
+level = 3
+edit = ["http_client.go"]
+concepts = ["http.Client", "timeouts", "closing bodies", "status checks"]
+docs = ["https://pkg.go.dev/net/http#Client", "https://pkg.go.dev/net/http#NewRequestWithContext"]
+hints = [
+  'There are four bugs. http.Get uses a client without any timeout: one slow server can freeze your program forever.',
+  '''`req, err := http.NewRequestWithContext(ctx, "GET", u, nil)` and `c.http.Do(req)` respect both the context and the client's timeout.''',
+  'The HTTP client returns NO error for status 404 or 500. Check resp.StatusCode yourself.',
+  '`defer resp.Body.Close()` right after the error check, or connections leak. And a city such as "New York" must be escaped in a URL: url.QueryEscape.',
+]
+
+[[exercise]]
+id = "rest_api"
+dir = "05_rest_api"
+title = "Checkpoint: a to-do API"
+kind = "project"
+mode = "test"
+level = 4
+race = true
+edit = ["rest_api.go"]
+concepts = ["REST", "JSON bodies", "validation", "shared state"]
+docs = ["https://pkg.go.dev/net/http", "https://go.dev/doc/tutorial/web-service-gin"]
+hints = [
+  'Give the API struct a mutex, a map of todos and a counter for ids. Handlers run concurrently, so every access to the map needs the lock.',
+  'Write two little helpers first: writeJSON(w, status, value) and writeError(w, status, message). All handlers become shorter.',
+  'Create: limit the body with http.MaxBytesReader(w, r.Body, 1<<20), decode, trim and check the title, then lock, assign the next id, and store.',
+  'For the list, collect the values and sort them by ID, because map order is random. Start with `[]Todo{}` rather than a nil slice: nil becomes null in JSON, an empty slice becomes [].',
+]

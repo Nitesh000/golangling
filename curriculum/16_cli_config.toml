@@ -1,0 +1,85 @@
+id = "16_cli_config"
+title = "CLIs, config & logging"
+part = "Popular packages"
+summary = 'cobra, viper, validator, zap and cron: the packages behind kubectl, Hugo, the GitHub CLI and thousands of services.'
+
+[[exercise]]
+id = "cobra1"
+dir = "01_cobra1"
+title = "cobra: a CLI like kubectl"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["cobra1.go"]
+concepts = ["spf13/cobra", "commands", "flags", "argument checks"]
+docs = ["https://pkg.go.dev/github.com/spf13/cobra", "https://cobra.dev"]
+hints = [
+  'A command is a struct: `&cobra.Command{Use: "greet <name>", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error { ... }}`.',
+  'Flags belong to a command: `cmd.Flags().BoolVarP(&shout, "shout", "s", false, "use capitals")`. Declare the variables inside the constructor, not globally.',
+  'Print with `fmt.Fprintln(cmd.OutOrStdout(), ...)` rather than fmt.Println, so tests can capture it. Hook it up with `root.AddCommand(greet, add)`.',
+]
+
+[[exercise]]
+id = "viper1"
+dir = "02_viper1"
+title = "viper: config from everywhere"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["viper1.go"]
+concepts = ["spf13/viper", "defaults", "files", "environment variables", "precedence"]
+docs = ["https://pkg.go.dev/github.com/spf13/viper", "https://12factor.net/config"]
+hints = [
+  'Create your own instance with viper.New() instead of using the global one: tests and libraries will thank you.',
+  '`v.SetEnvPrefix("APP")`, `v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))` and `v.AutomaticEnv()` together map db.host to APP_DB_HOST.',
+  'AutomaticEnv only affects keys viper knows about, so give every key a default. Then `v.ReadConfig(file)` and `v.Unmarshal(&cfg)`. Field names come from `mapstructure:"db"` tags.',
+]
+
+[[exercise]]
+id = "validators"
+dir = "03_validators"
+title = "validator: rules as tags"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["validators.go"]
+concepts = ["go-playground/validator", "struct tags", "translating errors"]
+docs = ["https://pkg.go.dev/github.com/go-playground/validator/v10"]
+hints = [
+  'Rules go into the validate tag, separated by commas: `validate:"required,min=3,max=20"`. Others you need: email, gte, lte, oneof=a b, dive.',
+  'Create ONE validator for the program (`var validate = validator.New(validator.WithRequiredStructEnabled())`), because it caches what it learns about your structs.',
+  '`errors.As(err, &verrs)` with `var verrs validator.ValidationErrors` gives a list. Each entry knows Field() and Tag().',
+  '`omitempty` skips the remaining rules for an empty value. `dive` applies the rules after it to every element of a slice.',
+]
+
+[[exercise]]
+id = "zap1"
+dir = "04_zap1"
+title = "zap: logging at full speed"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["zap1.go"]
+concepts = ["uber-go/zap", "typed fields", "child loggers", "zapcore"]
+docs = ["https://pkg.go.dev/go.uber.org/zap"]
+hints = [
+  '''zap's fields are typed: `log.Info("order", zap.String("id", id), zap.Int("cents", c), zap.Duration("took", d), zap.Error(err))`. That avoids memory allocations.''',
+  'A child logger adds fields to everything it logs: `l = l.With(zap.String("order_id", id))`.',
+  'Build a logger from its parts: `zapcore.NewCore(zapcore.NewJSONEncoder(zap.NewProductionEncoderConfig()), zapcore.AddSync(w), level)`, then `zap.New(core)`.',
+]
+
+[[exercise]]
+id = "cron1"
+dir = "05_cron1"
+title = "cron: every weekday at nine"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["cron1.go"]
+concepts = ["robfig/cron", "cron expressions", "parsing schedules"]
+docs = ["https://pkg.go.dev/github.com/robfig/cron/v3", "https://en.wikipedia.org/wiki/Cron"]
+hints = [
+  'A cron expression has five fields: minute, hour, day of the month, month, weekday. `*` means every, `*/15` every 15th, `1-5` a range (Monday to Friday).',
+  'Weekdays at 9:00 are "0 9 * * 1-5". Midnight on the first of each month is "0 0 1 * *".',
+  '`s, err := cron.ParseStandard(spec)`; then `s.Next(t)` returns the next time after t. Call it repeatedly, feeding in the last result.',
+]

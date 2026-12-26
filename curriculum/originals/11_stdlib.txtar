@@ -145,86 +145,7 @@ func TestRetries(t *testing.T) {
 		}
 	}
 }
--- 03_files/files.go --
-// files: Reading and writing files
-//
-// Real programs live on files. Reading line by line keeps memory use small even
-// for giant logs.
-//
-// YOUR TASK: write the three functions. Hand every error back to the caller.
-//
-// Check it:  go run . check files
-// Stuck?     go run . hint files
-
-package files
-
-// CountMatches returns how many lines of the file contain word.
-func CountMatches(path, word string) (int, error) {
-	// TODO
-	return 0, nil
-}
-
-// AppendLine adds a line at the end of the file, creating it if necessary.
-func AppendLine(path, line string) error {
-	// TODO
-	return nil
-}
-
-// FindGo returns all .go files below root, relative to root.
-func FindGo(root string) ([]string, error) {
-	// TODO
-	return nil, nil
-}
--- 03_files/files_test.go --
-package files
-
-import (
-	"errors"
-	"io/fs"
-	"os"
-	"path/filepath"
-	"slices"
-	"testing"
-)
-
-func TestAppendAndCount(t *testing.T) {
-	log := filepath.Join(t.TempDir(), "app.log")
-	for _, l := range []string{"INFO start", "ERROR disk full", "INFO retry", "ERROR gave up"} {
-		if err := AppendLine(log, l); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if data, _ := os.ReadFile(log); string(data) != "INFO start\nERROR disk full\nINFO retry\nERROR gave up\n" {
-		t.Errorf("the file contains %q", data)
-	}
-	if n, err := CountMatches(log, "ERROR"); n != 2 || err != nil {
-		t.Errorf("CountMatches = %d, %v, want 2, nil", n, err)
-	}
-}
-
-func TestMissing(t *testing.T) {
-	if _, err := CountMatches("no/such/file", "x"); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("CountMatches on a missing file: err = %v, want fs.ErrNotExist", err)
-	}
-	if _, err := FindGo("no/such/dir"); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("FindGo on a missing folder: err = %v, want fs.ErrNotExist", err)
-	}
-}
-
-func TestFindGo(t *testing.T) {
-	root := t.TempDir()
-	for _, name := range []string{"main.go", "README.md", "sub/util.go"} {
-		p := filepath.Join(root, filepath.FromSlash(name))
-		os.MkdirAll(filepath.Dir(p), 0o755)
-		os.WriteFile(p, nil, 0o644)
-	}
-	got, err := FindGo(root)
-	slices.Sort(got)
-	if want := []string{"main.go", filepath.Join("sub", "util.go")}; err != nil || !slices.Equal(got, want) {
-		t.Errorf("FindGo = %q, %v, want %q", got, err, want)
-	}
-}
--- 04_time1/time1.go --
+-- 03_time1/time1.go --
 // time1: Dates, zones and deadlines
 //
 // Go describes date formats by example. The example is always the same moment:
@@ -264,7 +185,7 @@ func NextWorkday(t time.Time) time.Time {
 	// TODO
 	return t
 }
--- 04_time1/time1_test.go --
+-- 03_time1/time1_test.go --
 package time1
 
 import (
@@ -305,7 +226,7 @@ func TestNextWorkday(t *testing.T) {
 		t.Errorf("after Thursday comes %v, want %v", got, want)
 	}
 }
--- 05_regex_text/regex_text.go --
+-- 04_regex_text/regex_text.go --
 // regex_text: Text surgery
 //
 // Reach for the strings package first: it is fast and easy to read. Use regexp
@@ -332,7 +253,7 @@ func HideEmails(s string) string {
 	// TODO
 	return s
 }
--- 05_regex_text/regex_text_test.go --
+-- 04_regex_text/regex_text_test.go --
 package regextext
 
 import (
@@ -359,7 +280,7 @@ func TestHideEmails(t *testing.T) {
 		}
 	}
 }
--- 06_slog1/slog1.go --
+-- 05_slog1/slog1.go --
 // slog1: Logs that machines can read
 //
 // In production nobody reads logs line by line; they are searched. So write
@@ -394,7 +315,7 @@ func NewLogger(w io.Writer, level slog.Level, service string) *slog.Logger {
 func LogPayment(l *slog.Logger, id, cents int) {
 	// TODO
 }
--- 06_slog1/slog1_test.go --
+-- 05_slog1/slog1_test.go --
 package slog1
 
 import (
@@ -451,7 +372,7 @@ func TestLogPayment(t *testing.T) {
 		t.Errorf("second line = %v", g)
 	}
 }
--- 07_cli_flags/cli_flags.go --
+-- 06_cli_flags/cli_flags.go --
 // cli_flags: Checkpoint: your own grep
 //
 // Checkpoint! Write a small grep. To keep it testable, all the work happens in
@@ -482,7 +403,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// TODO
 	return 0
 }
--- 07_cli_flags/cli_flags_test.go --
+-- 06_cli_flags/cli_flags_test.go --
 package cliflags
 
 import (

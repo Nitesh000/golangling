@@ -1,0 +1,269 @@
+id = "12_file_io"
+title = "File I/O"
+part = "Core Go"
+summary = 'Read, write, search, compress and protect files. Almost every program touches the disk sooner or later, and the bugs there are the ones that lose data.'
+
+[[exercise]]
+id = "first_file"
+dir = "01_first_file"
+title = "A note to yourself"
+kind = "complete"
+mode = "test"
+level = 1
+edit = ["first_file.go"]
+concepts = ["os.ReadFile", "os.WriteFile", "permissions", "fs.ErrNotExist"]
+docs = ["https://pkg.go.dev/os#ReadFile", "https://pkg.go.dev/os#WriteFile", "https://gobyexample.com/reading-files"]
+hints = [
+  'Files hold bytes. Convert with `[]byte(text)` when you write and `string(data)` when you read.',
+  '`os.WriteFile(path, []byte(text), 0o600)` creates the file, or replaces what was in it. The last number says who may read it; 0o600 means only you.',
+  '''"The file isn't there" is an error you can recognise: `if errors.Is(err, fs.ErrNotExist) { ... }`. Handle that one, and return every other error.''',
+]
+
+[[exercise]]
+id = "files"
+dir = "02_files"
+title = "The log keeper"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["files.go"]
+concepts = ["os.OpenFile", "bufio.Scanner", "filepath", "io/fs"]
+docs = ["https://pkg.go.dev/os", "https://pkg.go.dev/bufio#Scanner", "https://pkg.go.dev/path/filepath#WalkDir"]
+hints = [
+  '`f, err := os.Open(path)`, check the error, `defer f.Close()`. Then `sc := bufio.NewScanner(f)`, `for sc.Scan() { sc.Text() }`, and at the end `return n, sc.Err()`.',
+  'AppendLine: `os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)`.',
+  '''FindGo: `filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error { ... })`. Return err if it isn't nil, skip directories, compare `filepath.Ext(path)`, and shorten the result with `filepath.Rel(root, path)`.''',
+]
+
+[[exercise]]
+id = "open_modes"
+dir = "03_open_modes"
+title = "Quiz: what's left in the file?"
+kind = "predict"
+mode = "test"
+level = 2
+edit = ["open_modes.go"]
+concepts = ["os.OpenFile flags", "os.Create", "truncating", "file position"]
+docs = ["https://pkg.go.dev/os#pkg-constants", "https://pkg.go.dev/os#Create"]
+hints = [
+  '''os.Create doesn't mind if the file exists already. It empties it.''',
+  'Opening with only O_WRONLY keeps the content, and writing starts at position 0. New bytes REPLACE old ones, nothing moves aside. O_APPEND always writes at the end.',
+  'A file has one position, shared by reading and writing. After writing 5 bytes you are standing behind them, so what is there to read?',
+]
+
+[[exercise]]
+id = "lost_lines"
+dir = "04_lost_lines"
+title = "Bug hunt: the vanishing diary"
+kind = "debug"
+mode = "test"
+level = 2
+edit = ["lost_lines.go"]
+concepts = ["bufio.Writer", "Flush", "Scanner.Err", "append or truncate"]
+docs = ["https://pkg.go.dev/bufio#Writer.Flush", "https://pkg.go.dev/bufio#Scanner.Buffer"]
+hints = [
+  'There is one bug in each function. None of them returns an error, which is what makes them nasty.',
+  'A bufio.Writer collects text in memory and passes it on when it is full. Who passes on the rest at the end?',
+  'Add: what does os.Create do to a file that exists? The quiz you just solved has the answer.',
+  'Read: a Scanner stops at a line longer than 64 KB. Scan just returns false, as at the end of the file. Only `sc.Err()` tells you the difference, and `sc.Buffer(nil, 10<<20)` allows lines of up to 10 MB.',
+]
+
+[[exercise]]
+id = "tidy_folder"
+dir = "05_tidy_folder"
+title = "Tidy up the downloads folder"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["tidy_folder.go"]
+concepts = ["os.ReadDir", "os.MkdirAll", "os.Rename", "filepath"]
+docs = ["https://pkg.go.dev/os#ReadDir", "https://pkg.go.dev/os#Rename", "https://pkg.go.dev/path/filepath"]
+hints = [
+  'Loop over `entries, err := os.ReadDir(dir)`. Each entry has `Name()` and `IsDir()`. Skip folders, and names with the prefix ".".',
+  '`filepath.Ext("Cat.JPG")` is ".JPG". Make it lower case and cut off the dot. Build every path with `filepath.Join`, which uses the right separator on every system.',
+  '`os.MkdirAll(folder, 0o755)` is happy if the folder exists already. Then `os.Rename(from, to)` moves the file.',
+  'os.Rename may silently replace an existing file! While `os.Lstat(target)` returns no error, the name is taken: try `fmt.Sprintf("%s-%d%s", base, n, ext)` with n = 1, 2, 3...',
+]
+
+[[exercise]]
+id = "csv_report"
+dir = "06_csv_report"
+title = "Spreadsheets in and out"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["csv_report.go"]
+concepts = ["encoding/csv", "io.Reader", "io.Writer", "errors with line numbers"]
+docs = ["https://pkg.go.dev/encoding/csv"]
+hints = [
+  '''Don't split at commas yourself: `"Smith, Ada"` is one field. `cr := csv.NewReader(r)` knows the rules, and `cr.Read()` returns one row as a []string, or io.EOF at the end.''',
+  'Read the header once before the loop. After a row, `line, _ := cr.FieldPos(0)` tells you which line it came from. Use it in `fmt.Errorf("line %d: %w", line, err)`.',
+  'WriteTotals: maps have no order, so loop over `slices.Sorted(maps.Keys(totals))`.',
+  'A csv.Writer has a buffer too. Finish with `cw.Flush()` and `return cw.Error()`.',
+]
+
+[[exercise]]
+id = "buffered_io"
+dir = "07_buffered_io"
+title = "A thousand trips to the shop"
+kind = "optimize"
+mode = "test"
+level = 2
+edit = ["buffered_io.go"]
+concepts = ["bufio", "system calls", "buffer size", "benchmarks"]
+docs = ["https://pkg.go.dev/bufio", "https://pkg.go.dev/io#Reader"]
+hints = [
+  'Each Write to a file and each Read from it is a trip to the operating system. That costs far more than handling a few bytes.',
+  '''`bw := bufio.NewWriter(w)` collects 4 KB before it bothers w. Write to bw, and don't forget what it needs at the end.''',
+  '''For CountLines, read a big piece at a time into `buf := make([]byte, 32*1024)` and count with `bytes.Count(buf[:n], []byte{'
+'})`. Look at the n bytes BEFORE you look at err: the last piece may come together with io.EOF.''',
+]
+
+[[exercise]]
+id = "file_seek"
+dir = "08_file_seek"
+title = "Jump around in a file"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["file_seek.go"]
+concepts = ["ReadAt", "WriteAt", "Seek", "encoding/binary"]
+docs = ["https://pkg.go.dev/os#File.ReadAt", "https://pkg.go.dev/io#Seeker", "https://pkg.go.dev/encoding/binary"]
+hints = [
+  'Player 0 owns the bytes 0 to 7, player 1 the bytes 8 to 15. So player p starts at `int64(p) * scoreSize`.',
+  'Read: `buf := make([]byte, scoreSize)`, `f.ReadAt(buf, offset)`, `binary.BigEndian.Uint64(buf)`. Write: `binary.BigEndian.PutUint64(buf, score)`, then `f.WriteAt(buf, offset)`.',
+  'Tail: `info, err := f.Stat()` gives you `info.Size()`. Start at `max(0, size-n)`, go there with `f.Seek(start, io.SeekStart)` and read the rest.',
+]
+
+[[exercise]]
+id = "safe_save"
+dir = "09_safe_save"
+title = "Never half a file"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["safe_save.go"]
+concepts = ["atomic writes", "os.CreateTemp", "os.Rename", "File.Sync"]
+docs = ["https://pkg.go.dev/os#CreateTemp", "https://pkg.go.dev/os#Rename", "https://pkg.go.dev/os#File.Sync"]
+hints = [
+  'Never touch the real file until the new content is complete. Write to a temporary file: `tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")`.',
+  '''Why in the same folder? Renaming is only a single step within one disk, and the system's temp folder may be on another one.''',
+  'The order is: write(tmp), `tmp.Sync()` (really on disk), `tmp.Close()`, `os.Rename(tmp.Name(), path)`. Stop at the first error.',
+  '`defer os.Remove(tmp.Name())` right after creating it cleans up after every failure. After a successful rename there is nothing left to remove, so it does no harm.',
+]
+
+[[exercise]]
+id = "gzip_stream"
+dir = "10_gzip_stream"
+title = "Squeeze it"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["gzip_stream.go"]
+concepts = ["io.Copy", "compress/gzip", "io.MultiWriter", "io.LimitReader", "sha256"]
+docs = ["https://pkg.go.dev/compress/gzip", "https://pkg.go.dev/io#Copy", "https://pkg.go.dev/io#MultiWriter"]
+hints = [
+  'Writers can be chained: `zw := gzip.NewWriter(dst)` compresses what you write to it and passes it on to dst. `io.Copy(zw, src)` moves everything through in small pieces.',
+  'A hash is an io.Writer as well. `h := sha256.New()` and `io.Copy(io.MultiWriter(zw, h), src)` feed both at once. Then `hex.EncodeToString(h.Sum(nil))`.',
+  'gzip writes its last bytes in `zw.Close()`. Call it before you return, and check its error.',
+  'Decompress: copy at most one byte more than allowed, `n, err := io.Copy(dst, io.LimitReader(zr, limit+1))`. If n is greater than limit, it was too big.',
+]
+
+[[exercise]]
+id = "embed_files"
+dir = "11_embed_files"
+title = "Files inside your program"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["embed_files.go"]
+concepts = ["go:embed", "embed.FS", "fs.FS", "fs.Glob"]
+docs = ["https://pkg.go.dev/embed", "https://pkg.go.dev/io/fs#FS"]
+hints = [
+  'Put `//go:embed templates` on the line directly above `var templates embed.FS`. No space after the slashes!',
+  '`fs.Glob(fsys, "templates/*.txt")` returns the paths in order. `path.Base` and `strings.TrimSuffix` turn templates/bye.txt into bye.',
+  'Paths in an fs.FS always use forward slashes, also on Windows. So use the package `path` here, not `path/filepath`.',
+  'Render: `data, err := fs.ReadFile(fsys, "templates/"+name+".txt")`, then `strings.ReplaceAll(string(data), "{name}", who)`.',
+]
+
+[[exercise]]
+id = "fake_files"
+dir = "12_fake_files"
+title = "Test without touching the disk"
+kind = "write-tests"
+mode = "mutate"
+level = 3
+edit = ["todos_test.go"]
+concepts = ["fstest.MapFS", "fs.WalkDir", "fs.SkipDir", "testing file code"]
+docs = ["https://pkg.go.dev/testing/fstest#MapFS", "https://pkg.go.dev/io/fs#WalkDir"]
+hints = [
+  'Every rule in the comment of CountTodos deserves a file that would break it.',
+  '''`fsys := fstest.MapFS{"main.go": {Data: []byte("// TODO: dig
+")}}` is a complete file system. Folders appear by themselves when a path contains them.''',
+  'You need: a .go file with two TODO lines, one in a subfolder, one in vendor/, a .md file with a TODO, and a .go file without any. Compare the whole map with `maps.Equal(got, want)`.',
+]
+
+[[exercise.mutant]]
+desc = "code in vendor is counted too"
+file = "todos.go"
+old = "if d.IsDir() && d.Name() == \"vendor\" {"
+new = "if d.IsDir() && d.Name() == \"no-such-folder\" {"
+
+[[exercise.mutant]]
+desc = "other files than .go are counted"
+file = "todos.go"
+old = "path.Ext(p) != \".go\" {"
+new = "path.Ext(p) == \".mod\" {"
+
+[[exercise.mutant]]
+desc = "subfolders are ignored"
+file = "todos.go"
+old = "\t\tif d.IsDir() || path.Ext"
+new = "\t\tif d.IsDir() && p != \".\" {\n\t\t\treturn fs.SkipDir\n\t\t}\n\t\tif d.IsDir() || path.Ext"
+
+[[exercise.mutant]]
+desc = "files without a TODO are listed with 0"
+file = "todos.go"
+old = "if n > 0 {"
+new = "if n >= 0 {"
+
+[[exercise.mutant]]
+desc = "only one TODO per file is counted"
+file = "todos.go"
+old = "n++"
+new = "n = 1"
+
+[[exercise]]
+id = "path_escape"
+dir = "13_path_escape"
+title = "Bug hunt: escape from the upload folder"
+kind = "debug"
+mode = "test"
+level = 3
+edit = ["path_escape.go"]
+concepts = ["path traversal", "os.Root", "symbolic links", "security"]
+docs = ["https://go.dev/blog/osroot", "https://pkg.go.dev/os#Root"]
+hints = [
+  'The name comes from a stranger. What does `filepath.Join("/srv/uploads", "../../etc/passwd")` return?',
+  '''Looking for ".." yourself isn't enough: a symbolic link inside the folder can point anywhere. os.Root checks all of this for you.''',
+  '`root, err := os.OpenRoot(s.Dir)`, `defer root.Close()`, then `root.ReadFile(name)`. Everything outside the folder is an error.',
+  'Save: `root.MkdirAll(filepath.Dir(name), 0o755)` and then `root.WriteFile(name, data, 0o644)`.',
+]
+
+[[exercise]]
+id = "folder_sync"
+dir = "14_folder_sync"
+title = "Checkpoint: your own backup tool"
+kind = "project"
+mode = "test"
+level = 4
+edit = ["folder_sync.go"]
+concepts = ["filepath.WalkDir", "io.Copy", "os.Chtimes", "protecting data"]
+docs = ["https://pkg.go.dev/path/filepath#WalkDir", "https://pkg.go.dev/os#Chtimes", "https://pkg.go.dev/io#Copy"]
+hints = [
+  'Walk through src. For every path, `rel, err := filepath.Rel(src, p)` and `target := filepath.Join(dst, rel)`. Create folders with os.MkdirAll, copy files.',
+  'A file is unchanged if the size and `ModTime()` of both are the same (compare times with Equal). For that to work, give every copy the time of its original: `os.Chtimes(target, info.ModTime(), info.ModTime())`, AFTER closing it.',
+  '''Then walk through dst and remove every file whose counterpart in src doesn't exist: `_, err := os.Lstat(filepath.Join(src, rel))` and errors.Is(err, fs.ErrNotExist).''',
+  '''If src can't be read (a USB stick that isn't plugged in!) everything looks deleted. WalkDir passes that error to your function. Return it, and never start deleting after an error.''',
+  'ErrNested: make both paths absolute with filepath.Abs, then `rel, err := filepath.Rel(src, dst)`. dst is inside src if err is nil and `filepath.IsLocal(rel)` is true.',
+]

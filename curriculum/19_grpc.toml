@@ -1,0 +1,57 @@
+id = "19_grpc"
+title = "gRPC microservices"
+part = "Popular packages"
+summary = '''How services inside a company talk to each other. We use the health service that ships with gRPC, so you don't have to install a code generator.'''
+
+[[exercise]]
+id = "grpc_server"
+dir = "01_grpc_server"
+title = "Your first gRPC server"
+kind = "complete"
+mode = "test"
+level = 3
+race = true
+edit = ["grpc_server.go"]
+concepts = ["google.golang.org/grpc", "protobuf messages", "status codes"]
+docs = ["https://grpc.io/docs/languages/go/basics/", "https://pkg.go.dev/google.golang.org/grpc/health/grpc_health_v1"]
+hints = [
+  'Generated code gives you an interface with one Go method per RPC: `Check(ctx, *pb.HealthCheckRequest) (*pb.HealthCheckResponse, error)`.',
+  'Read fields through their getters, `req.GetService()`: they are safe even on nil messages.',
+  'Errors carry a code: `return nil, status.Errorf(codes.NotFound, "unknown service %q", name)`.',
+  'List returns all of them at once: `&pb.HealthListResponse{Statuses: map[string]*pb.HealthCheckResponse{...}}`. Protect the map with the mutex, gRPC calls every method from many goroutines.',
+]
+
+[[exercise]]
+id = "grpc_client"
+dir = "02_grpc_client"
+title = "Deadlines and codes"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["grpc_client.go"]
+concepts = ["deadlines", "status codes", "deciding when to retry"]
+docs = ["https://grpc.io/docs/guides/deadlines/", "https://grpc.io/docs/guides/status-codes/"]
+hints = [
+  'Always set a deadline: `ctx, cancel := context.WithTimeout(ctx, timeout)` and `defer cancel()`. Without one, a call can wait forever.',
+  '`status.Code(err)` gives the code of an error, and codes.OK for nil.',
+  'Only Unavailable is a temporary problem worth another try. Repeating InvalidArgument will fail just the same.',
+  '''The deadline covers all attempts together. Loop from 1 to attempts and return as soon as the code isn't Unavailable.''',
+]
+
+[[exercise]]
+id = "grpc_interceptor"
+dir = "03_grpc_interceptor"
+title = "Checkpoint: guard every call"
+kind = "project"
+mode = "test"
+level = 4
+race = true
+edit = ["grpc_interceptor.go"]
+concepts = ["interceptors", "metadata", "authentication", "panics"]
+docs = ["https://grpc.io/docs/guides/interceptors/", "https://pkg.go.dev/google.golang.org/grpc#UnaryServerInterceptor"]
+hints = [
+  'An interceptor is middleware for gRPC: `func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error)`. Call `handler(ctx, req)` to go on.',
+  '''Metadata are gRPC's headers: `md, _ := metadata.FromIncomingContext(ctx)`, then `md.Get("authorization")` returns a slice of strings, empty if missing.''',
+  'Recover works like in HTTP: a deferred function with recover(), and named results so that it can set the error to status.Error(codes.Internal, "internal error").',
+  'Log: measure nothing, just call the handler first and then `log(info.FullMethod, status.Code(err))`. In the chain, Log comes first, so it also sees refused calls and panics.',
+]

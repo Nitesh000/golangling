@@ -1,0 +1,166 @@
+id = "15_toolbox"
+title = "Everyday packages"
+part = "Popular packages"
+summary = 'The small libraries you will meet in nearly every Go codebase: testify, go-cmp, uuid, decimal, lo and the golang.org/x extras.'
+
+[[exercise]]
+id = "testify"
+dir = "01_testify"
+title = "testify: assertions that read well"
+kind = "write-tests"
+mode = "mutate"
+level = 2
+edit = ["discount_test.go"]
+concepts = ["stretchr/testify", "assert vs require"]
+docs = ["https://pkg.go.dev/github.com/stretchr/testify/assert", "https://pkg.go.dev/github.com/stretchr/testify/require"]
+hints = [
+  '`require` stops the test at the first failure, `assert` goes on. Use require when continuing makes no sense, for example after an unexpected error.',
+  'The expected value comes first: `assert.Equal(t, 90, got)`. Useful friends: assert.ErrorIs, assert.Len, assert.Empty, assert.InDelta.',
+  'Test: a normal discount, 0 and 100 percent, a percentage outside of 0 to 100 (ErrPercent!), and rounding: 5% off 999 cents.',
+]
+
+[[exercise.mutant]]
+desc = "percentages above 100 are accepted"
+file = "discount.go"
+old = "percent > 100"
+new = "percent > 1000"
+
+[[exercise.mutant]]
+desc = "negative percentages are accepted"
+file = "discount.go"
+old = "percent < 0"
+new = "percent < -1000"
+
+[[exercise.mutant]]
+desc = "the discount itself is returned, not the remaining price"
+file = "discount.go"
+old = "cents - cents*percent/100"
+new = "cents*percent/100"
+
+[[exercise.mutant]]
+desc = "rounding goes the wrong way"
+file = "discount.go"
+old = "cents - cents*percent/100"
+new = "cents*(100-percent)/100"
+
+[[exercise.mutant]]
+desc = "100% off is refused"
+file = "discount.go"
+old = "percent > 100"
+new = "percent >= 100"
+
+[[exercise]]
+id = "go_cmp"
+dir = "02_go_cmp"
+title = "go-cmp: show me the difference"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["go_cmp.go"]
+concepts = ["google/go-cmp", "cmp.Diff", "options"]
+docs = ["https://pkg.go.dev/github.com/google/go-cmp/cmp", "https://pkg.go.dev/github.com/google/go-cmp/cmp/cmpopts"]
+hints = [
+  '`cmp.Diff(want, got)` returns "" when both are equal, otherwise a readable diff.',
+  'Options change what counts as equal: `cmpopts.IgnoreFields(Order{}, "ID", "Created")`, `cmpopts.EquateEmpty()`, `cmpopts.SortSlices(func(a, b string) bool { return a < b })`.',
+  '`return cmp.Diff(want, got, opt1, opt2, opt3)` is the whole function.',
+]
+
+[[exercise]]
+id = "uuids"
+dir = "03_uuids"
+title = "uuid: names nobody else has"
+kind = "complete"
+mode = "test"
+level = 1
+edit = ["uuids.go"]
+concepts = ["google/uuid", "random and time-ordered IDs", "parsing"]
+docs = ["https://pkg.go.dev/github.com/google/uuid"]
+hints = [
+  '`uuid.NewV7()` returns (uuid.UUID, error). V7 starts with the time, so new IDs sort after old ones. Databases love that.',
+  '`uuid.Parse(s)` accepts valid IDs in several spellings and returns an error for everything else. `id.String()` gives the normal spelling.',
+  'ForEmail: `uuid.NewSHA1(uuid.NameSpaceURL, []byte(...))` always gives the same ID for the same input. Lowercase and trim the address first.',
+]
+
+[[exercise]]
+id = "decimals"
+dir = "04_decimals"
+title = "decimal: money without tears"
+kind = "debug"
+mode = "test"
+level = 2
+edit = ["decimals.go"]
+concepts = ["shopspring/decimal", "float rounding", "splitting amounts"]
+docs = ["https://pkg.go.dev/github.com/shopspring/decimal"]
+hints = [
+  'In binary, 0.1 and 0.2 have no exact representation. As float64, 0.1+0.2 is 0.30000000000000004.',
+  'Build decimals from TEXT: `decimal.NewFromString("19.99")`. Then `price.Mul(qty)`, `sum.Add(x)`, `d.Round(2)`, `d.StringFixed(2)`.',
+  'Split: `share := total.Div(decimal.NewFromInt(int64(n))).Truncate(2)`. The leftover cents are total minus n shares; hand them out one by one, starting with the first person.',
+]
+
+[[exercise]]
+id = "samber_lo"
+dir = "05_samber_lo"
+title = "lo: a Swiss army knife"
+kind = "refactor"
+mode = "test"
+level = 2
+edit = ["samber_lo.go"]
+concepts = ["samber/lo", "GroupBy", "Uniq", "Chunk", "SumBy"]
+docs = ["https://pkg.go.dev/github.com/samber/lo"]
+hints = [
+  'lo.GroupBy(items, func(s Sale) string { return s.City }) returns map[string][]Sale.',
+  'TotalByCity: `lo.MapValues(groups, func(sales []Sale, _ string) int { return lo.SumBy(sales, ...) })`.',
+  'Batches: get the e-mails with `lo.Map(sales, func(s Sale, _ int) string {...})`, then lo.Uniq keeps the first of each, and lo.Chunk(list, size) cuts it into pieces.',
+]
+
+[[exercise]]
+id = "errgroups"
+dir = "06_errgroups"
+title = "errgroup: goroutines that can fail"
+kind = "complete"
+mode = "test"
+level = 3
+race = true
+edit = ["errgroups.go"]
+concepts = ["golang.org/x/sync/errgroup", "cancellation on first error", "SetLimit"]
+docs = ["https://pkg.go.dev/golang.org/x/sync/errgroup"]
+hints = [
+  '''A WaitGroup can't report errors. `g, ctx := errgroup.WithContext(ctx)`, then `g.Go(func() error { ... })`, and `err := g.Wait()` returns the first error.''',
+  'The ctx you get back is cancelled as soon as one function fails. Pass THAT one to fetch, so the others stop early.',
+  '`g.SetLimit(limit)` before the first g.Go bounds the number of goroutines. Write results to `out[i]`, and return nil instead of out when Wait reports an error.',
+]
+
+[[exercise]]
+id = "singleflights"
+dir = "07_singleflights"
+title = "singleflight: ask only once"
+kind = "complete"
+mode = "test"
+level = 3
+race = true
+edit = ["singleflights.go"]
+concepts = ["golang.org/x/sync/singleflight", "cache stampede"]
+docs = ["https://pkg.go.dev/golang.org/x/sync/singleflight"]
+hints = [
+  'A `singleflight.Group` works as its zero value. `v, err, shared := g.Do(key, func() (any, error) { ... })`.',
+  'While the function for a key is running, all other callers with that key wait for the same result.',
+  'Do returns `any`, so convert: `v.(string)`. Watch out for the error case: v may be nil then, so check err first. Check the cache again inside the function: a caller may arrive just after the previous flight landed.',
+]
+
+[[exercise]]
+id = "fsnotifies"
+dir = "08_fsnotifies"
+title = "fsnotify: know when a file changes"
+kind = "complete"
+mode = "test"
+level = 3
+race = true
+edit = ["fsnotifies.go"]
+concepts = ["fsnotify/fsnotify", "file events", "debouncing", "select"]
+docs = ["https://pkg.go.dev/github.com/fsnotify/fsnotify"]
+hints = [
+  'New: `fw, err := fsnotify.NewWatcher()`, then `fw.Add(dir)`. If Add fails, close fw before you return the error.',
+  'Run is a loop around a select with four cases: `ctx.Done()`, `w.fw.Events`, `w.fw.Errors` and the channel of a timer.',
+  'Debouncing: remember the names in a map and call `timer.Reset(quiet)` on each event. When the timer fires, nothing has happened for a while: report the names and `clear` the map.',
+  '''Start with a timer that isn't running: `timer := time.NewTimer(quiet)` followed by `timer.Stop()`. Sort the names with `slices.Sorted(maps.Keys(changed))`.''',
+]

@@ -1,7 +1,7 @@
 id = "11_stdlib"
 title = "Standard library"
 part = "Core Go"
-summary = '''JSON, files, time, text and logging. Go's standard library is so good that many services need little else.'''
+summary = '''JSON, time, text and logging. Go's standard library is so good that many services need little else.'''
 
 [[exercise]]
 id = "json1"
@@ -36,24 +36,8 @@ hints = [
 ]
 
 [[exercise]]
-id = "files"
-dir = "03_files"
-title = "Reading and writing files"
-kind = "complete"
-mode = "test"
-level = 2
-edit = ["files.go"]
-concepts = ["os", "bufio.Scanner", "filepath", "io/fs"]
-docs = ["https://pkg.go.dev/os", "https://pkg.go.dev/bufio#Scanner", "https://pkg.go.dev/path/filepath#WalkDir"]
-hints = [
-  '`f, err := os.Open(path)`, check the error, `defer f.Close()`. Then `sc := bufio.NewScanner(f)`, `for sc.Scan() { sc.Text() }`, and at the end `return n, sc.Err()`.',
-  'AppendLine: `os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)`.',
-  '''FindGo: `filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error { ... })`. Return err if it isn't nil, skip directories, compare `filepath.Ext(path)`, and shorten the result with `filepath.Rel(root, path)`.''',
-]
-
-[[exercise]]
 id = "time1"
-dir = "04_time1"
+dir = "03_time1"
 title = "Dates, zones and deadlines"
 kind = "complete"
 mode = "test"
@@ -69,7 +53,7 @@ hints = [
 
 [[exercise]]
 id = "regex_text"
-dir = "05_regex_text"
+dir = "04_regex_text"
 title = "Text surgery"
 kind = "complete"
 mode = "test"
@@ -85,7 +69,7 @@ hints = [
 
 [[exercise]]
 id = "slog1"
-dir = "06_slog1"
+dir = "05_slog1"
 title = "Logs that machines can read"
 kind = "complete"
 mode = "test"
@@ -101,7 +85,7 @@ hints = [
 
 [[exercise]]
 id = "cli_flags"
-dir = "07_cli_flags"
+dir = "06_cli_flags"
 title = "Checkpoint: your own grep"
 kind = "project"
 mode = "test"

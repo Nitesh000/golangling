@@ -103,7 +103,7 @@ Tired of typing `go run .`? Run `go install .` once and use `golangling check` i
 The chapters build on each other, so the best route is from top to bottom. You can jump anywhere if you know the basics.
 
 <!-- course:begin -->
-**124 exercises in 22 chapters.**
+**138 exercises in 23 chapters.**
 
 ### Foundations
 
@@ -124,38 +124,39 @@ The chapters build on each other, so the best route is from top to bottom. You c
 | 8 | [Packages & modules](exercises/08_packages) | 3 | packages, import cycles, go.mod |
 | 9 | [Generics & iterators](exercises/09_generics) | 5 | type parameters, several type parameters, generic types, iter.Seq, LRU cache |
 | 10 | [Testing](exercises/10_testing) | 5 | testing.T, table-driven tests, fakes, t.Helper, fuzzing |
-| 11 | [Standard library](exercises/11_stdlib) | 7 | encoding/json, json.Marshaler, os, time.Time, strings, log/slog, flag |
+| 11 | [Standard library](exercises/11_stdlib) | 6 | encoding/json, json.Marshaler, time.Time, strings, log/slog, flag |
+| 12 | [File I/O](exercises/12_file_io) | 14 | os.ReadFile, os.OpenFile, os.OpenFile flags, bufio.Writer, os.ReadDir, encoding/csv, bufio, ReadAt, atomic writes, io.Copy, go:embed, fstest.MapFS, path traversal, filepath.WalkDir |
 
 ### Advanced Go
 
 | | Chapter | Exercises | You'll meet |
 |--:|---|--:|---|
-| 12 | [Concurrency](exercises/12_concurrency) | 9 | goroutines, channels, deadlock, select, data races, context, worker pool, sync.Once, fan-out |
+| 13 | [Concurrency](exercises/13_concurrency) | 9 | goroutines, channels, deadlock, select, data races, context, worker pool, sync.Once, fan-out |
 
 ### Backend Go
 
 | | Chapter | Exercises | You'll meet |
 |--:|---|--:|---|
-| 13 | [HTTP services](exercises/13_http) | 5 | http.HandlerFunc, http.ServeMux, middleware, http.Client, REST |
+| 14 | [HTTP services](exercises/14_http) | 5 | http.HandlerFunc, http.ServeMux, middleware, http.Client, REST |
 
 ### Popular packages
 
 | | Chapter | Exercises | You'll meet |
 |--:|---|--:|---|
-| 14 | [Everyday packages](exercises/14_toolbox) | 7 | stretchr/testify, google/go-cmp, google/uuid, shopspring/decimal, samber/lo, golang.org/x/sync/errgroup, golang.org/x/sync/singleflight |
-| 15 | [CLIs, config & logging](exercises/15_cli_config) | 5 | spf13/cobra, spf13/viper, go-playground/validator, uber-go/zap, robfig/cron |
-| 16 | [Web frameworks & auth](exercises/16_web_packages) | 6 | go-chi/chi, gin-gonic/gin, golang.org/x/crypto/bcrypt, golang-jwt/jwt, gin middleware, gorilla/websocket |
-| 17 | [Databases & caching](exercises/17_databases) | 7 | database/sql, SQL injection, transactions, jmoiron/sqlx, GORM, redis/go-redis, schema migrations |
-| 18 | [gRPC microservices](exercises/18_grpc) | 3 | google.golang.org/grpc, deadlines, interceptors |
+| 15 | [Everyday packages](exercises/15_toolbox) | 8 | stretchr/testify, google/go-cmp, google/uuid, shopspring/decimal, samber/lo, golang.org/x/sync/errgroup, golang.org/x/sync/singleflight, fsnotify/fsnotify |
+| 16 | [CLIs, config & logging](exercises/16_cli_config) | 5 | spf13/cobra, spf13/viper, go-playground/validator, uber-go/zap, robfig/cron |
+| 17 | [Web frameworks & auth](exercises/17_web_packages) | 6 | go-chi/chi, gin-gonic/gin, golang.org/x/crypto/bcrypt, golang-jwt/jwt, gin middleware, gorilla/websocket |
+| 18 | [Databases & caching](exercises/18_databases) | 7 | database/sql, SQL injection, transactions, jmoiron/sqlx, GORM, redis/go-redis, schema migrations |
+| 19 | [gRPC microservices](exercises/19_grpc) | 3 | google.golang.org/grpc, deadlines, interceptors |
 
 ### Industry expert
 
 | | Chapter | Exercises | You'll meet |
 |--:|---|--:|---|
-| 19 | [Design patterns in Go](exercises/19_patterns) | 4 | functional options, repository pattern, decorator pattern, finite state machine |
-| 20 | [Production readiness](exercises/20_production) | 6 | graceful shutdown, exponential backoff, token bucket, circuit breaker, prometheus/client_golang, idempotency keys |
-| 21 | [Performance](exercises/21_performance) | 4 | strings.Builder, memory layout, sync.Pool, lock contention |
-| 22 | [Capstone projects](exercises/22_capstones) | 4 | API design, write-ahead log, worker pool, reverse proxy |
+| 20 | [Design patterns in Go](exercises/20_patterns) | 4 | functional options, repository pattern, decorator pattern, finite state machine |
+| 21 | [Production readiness](exercises/21_production) | 6 | graceful shutdown, exponential backoff, token bucket, circuit breaker, prometheus/client_golang, idempotency keys |
+| 22 | [Performance](exercises/22_performance) | 4 | strings.Builder, memory layout, sync.Pool, lock contention |
+| 23 | [Capstone projects](exercises/23_capstones) | 4 | API design, write-ahead log, worker pool, reverse proxy |
 
 <!-- course:end -->
 
