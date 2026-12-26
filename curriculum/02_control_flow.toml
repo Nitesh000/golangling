@@ -1,0 +1,101 @@
+id = "02_control_flow"
+title = "Control flow"
+part = "Foundations"
+summary = 'Decisions and loops. Go keeps it small: if, switch, and a single loop keyword that does everything.'
+
+[[exercise]]
+id = "if_else"
+dir = "01_if_else"
+title = "Too hot, too cold"
+kind = "complete"
+mode = "test"
+level = 1
+edit = ["if_else.go"]
+concepts = ["if", "else if", "comparison"]
+docs = ["https://go.dev/tour/flowcontrol/5"]
+hints = [
+  'Conditions need no parentheses, but the braces are required: `if x > 3 { ... } else if x > 1 { ... } else { ... }`.',
+  'Test the most extreme case first, then the next one. Whatever is left is the default.',
+  'Mind the borders: exactly 18 is "just right" and so is exactly 26.',
+]
+
+[[exercise]]
+id = "for_loops"
+dir = "02_for_loops"
+title = "One loop to rule them all"
+kind = "complete"
+mode = "test"
+level = 1
+edit = ["for_loops.go"]
+concepts = ["for", "while-style loops", "range over int"]
+docs = ["https://go.dev/tour/flowcontrol/1", "https://go.dev/ref/spec#For_range"]
+hints = [
+  'Three shapes: `for i := 1; i <= n; i++ {}`, `for condition {}` (other languages call it while) and `for i := range n {}` which counts 0 to n-1.',
+  'SumTo: start with `sum := 0` and add every i from 1 up to and including n.',
+  'Halvings: loop while n is greater than 1, halve n with `n /= 2` and count.',
+]
+
+[[exercise]]
+id = "switches"
+dir = "03_switches"
+title = "Traffic lights"
+kind = "refactor"
+mode = "test"
+level = 1
+edit = ["switches.go"]
+concepts = ["switch", "multiple cases", "default"]
+docs = ["https://go.dev/tour/flowcontrol/9"]
+hints = [
+  '`switch light { case "red": return "stop" ... default: return "unknown" }`. No `break` needed: Go never falls through by accident.',
+  'One case can list several values: `case "green", "blinking green":`.',
+  'Season uses a switch without a value: `switch { case month < 1 || month > 12: ... }`. The first true case wins. Or list the months: `case 12, 1, 2:`.',
+]
+
+[[exercise]]
+id = "break_continue"
+dir = "04_break_continue"
+title = "Bug hunt: the cashier"
+kind = "debug"
+mode = "test"
+level = 2
+edit = ["break_continue.go"]
+concepts = ["break", "continue", "labels"]
+docs = ["https://go.dev/ref/spec#Break_statements", "https://go.dev/ref/spec#Labeled_statements"]
+hints = [
+  '`continue` jumps to the next round. `break` leaves the loop. They look swapped somewhere.',
+  'A refund (negative price) should be skipped, not end the sale. A 0 ends the sale.',
+  'In FindSeat, `break` only leaves the INNER loop. Put a label such as `search:` before the outer loop and write `break search`, or simply return as soon as the seat is found.',
+]
+
+[[exercise]]
+id = "fizzbuzz"
+dir = "05_fizzbuzz"
+title = "FizzBuzz"
+kind = "project"
+mode = "run"
+level = 2
+edit = ["fizzbuzz.go"]
+concepts = ["loops", "modulo", "order of conditions"]
+docs = ["https://go.dev/ref/spec#Arithmetic_operators"]
+hints = [
+  '`n%3 == 0` is true when n can be divided by 3 without a remainder.',
+  '15 is divisible by 3 AND by 5. Which check has to come first?',
+  'A switch without a value reads nicely: `case i%15 == 0:`, `case i%3 == 0:`, `case i%5 == 0:`, `default:`.',
+]
+expect = '''
+1
+2
+Fizz
+4
+Buzz
+Fizz
+7
+8
+Fizz
+Buzz
+11
+Fizz
+13
+14
+FizzBuzz
+'''

@@ -1,0 +1,120 @@
+id = "17_databases"
+title = "Databases & caching"
+part = "Popular packages"
+summary = 'database/sql, sqlx, GORM and Redis. Everything runs in memory, so there is nothing to install.'
+
+[[exercise]]
+id = "sql1"
+dir = "01_sql1"
+title = "database/sql: the basics"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["sql1.go"]
+concepts = ["database/sql", "Exec", "Query", "QueryRow", "sql.ErrNoRows"]
+docs = ["https://go.dev/doc/tutorial/database-access", "https://pkg.go.dev/database/sql"]
+hints = [
+  'Always pass values separately: `db.ExecContext(ctx, "INSERT INTO books (title, year) VALUES (?, ?)", title, year)`. The result knows LastInsertId().',
+  'One row: `err := db.QueryRowContext(ctx, "SELECT ... WHERE id = ?", id).Scan(&b.ID, &b.Title, &b.Year)`. Nothing found gives sql.ErrNoRows: translate it to ErrNotFound.',
+  'Many rows: `rows, err := db.QueryContext(...)`, `defer rows.Close()`, `for rows.Next() { rows.Scan(...) }`, and at the end check `rows.Err()`.',
+  'Update: `n, err := res.RowsAffected()` tells you whether the id existed at all.',
+]
+
+[[exercise]]
+id = "sql_injection"
+dir = "02_sql_injection"
+title = "Bug hunt: the open back door"
+kind = "debug"
+mode = "test"
+level = 2
+edit = ["sql_injection.go"]
+concepts = ["SQL injection", "placeholders", "allow-lists", "LIKE"]
+docs = ["https://go.dev/doc/database/sql-injection"]
+hints = [
+  'Whenever input becomes part of the SQL text, the user can write SQL. Values belong in placeholders: `WHERE name = ? AND password = ?`.',
+  'A placeholder stands for a value, not for a column name. For sorting, check the input against a fixed list and fall back to name.',
+  'For Search, the `%` signs go into the value: `LIKE ?` with `"%" + term + "%"`.',
+]
+
+[[exercise]]
+id = "transactions"
+dir = "03_transactions"
+title = "All or nothing"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["transactions.go"]
+concepts = ["transactions", "rollback", "atomic updates"]
+docs = ["https://go.dev/doc/database/execute-transactions"]
+hints = [
+  '`tx, err := db.BeginTx(ctx, nil)` and right after it `defer tx.Rollback()`. After a successful Commit, Rollback does nothing, so the defer is always safe.',
+  'Inside the transaction use tx for everything, never db.',
+  '''Take the money with a condition: `UPDATE accounts SET balance = balance - ? WHERE name = ? AND balance >= ?`. If no row was affected, there wasn't enough money (or no such account).''',
+  '''Check RowsAffected for the receiver too. If they don't exist, return an error and let the deferred Rollback undo the first step. The last line is `return tx.Commit()`.''',
+]
+
+[[exercise]]
+id = "sqlx1"
+dir = "04_sqlx1"
+title = "sqlx: less typing"
+kind = "refactor"
+mode = "test"
+level = 2
+edit = ["sqlx1.go"]
+concepts = ["jmoiron/sqlx", "StructScan", "named queries", "IN clauses"]
+docs = ["https://pkg.go.dev/github.com/jmoiron/sqlx", "https://jmoiron.github.io/sqlx/"]
+hints = [
+  'sqlx fills structs by their `db:"unit_price"` tags. `db.Select(&list, query, args...)` for many rows, `db.Get(&one, query, args...)` for one.',
+  '`db.NamedExec("INSERT INTO products (name, unit_price) VALUES (:name, :unit_price)", p)` takes the values from the struct. It even accepts a slice and inserts all of them.',
+  'Lists: `query, args, err := sqlx.In("... WHERE id IN (?)", ids)` creates one placeholder per element. It returns an error for an empty list, so handle that first.',
+]
+
+[[exercise]]
+id = "gorm1"
+dir = "05_gorm1"
+title = "GORM: objects instead of rows"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["gorm1.go"]
+concepts = ["GORM", "models", "associations", "Preload", "N+1 queries"]
+docs = ["https://gorm.io/docs/", "https://gorm.io/docs/preload.html"]
+hints = [
+  'A model embeds gorm.Model (ID, timestamps, soft delete). A user with many posts has the field `Posts []Post`, and Post has `UserID uint`.',
+  '`db.Create(&user)` saves the user together with the posts in it. `db.First(&u, "name = ?", name)` returns gorm.ErrRecordNotFound if there is none.',
+  '`db.Preload("Posts").Find(&users)` loads all users and all their posts with two queries. Asking for the posts of each user in a loop takes one query per user: the infamous N+1 problem.',
+  'Publish: `res := db.Model(&Post{}).Where("title = ?", title).Update("published", true)`, then look at res.Error and res.RowsAffected.',
+]
+
+[[exercise]]
+id = "redis1"
+dir = "06_redis1"
+title = "Redis: remember the answer"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["redis1.go"]
+concepts = ["redis/go-redis", "cache-aside", "TTL", "atomic counters"]
+docs = ["https://pkg.go.dev/github.com/redis/go-redis/v9", "https://redis.io/docs/latest/develop/clients/go/"]
+hints = [
+  '`rdb.Get(ctx, key).Result()` returns (string, error). A missing key gives the special error redis.Nil: check with errors.Is.',
+  'Cache-aside: try Get. On a hit return it. On redis.Nil load the value, `rdb.Set(ctx, key, value, ttl)`, and return it. If Redis is down (any other error), load the value anyway: a broken cache must not take the site down.',
+  'Allow: `n, err := rdb.Incr(ctx, key).Result()`. Incr is atomic and starts at 1. When n is 1, the window has just begun: set `rdb.Expire(ctx, key, window)`.',
+]
+
+[[exercise]]
+id = "migrations"
+dir = "07_migrations"
+title = "Checkpoint: evolving a schema"
+kind = "project"
+mode = "test"
+level = 4
+edit = ["migrations.go"]
+concepts = ["schema migrations", "embed", "io/fs", "transactions"]
+docs = ["https://pkg.go.dev/embed", "https://github.com/golang-migrate/migrate"]
+hints = [
+  'Create the bookkeeping table first: `CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)`.',
+  '`fs.Glob(files, "*.sql")` returns the names in sorted order. Skip the ones that are already in schema_migrations.',
+  'Run each migration in its own transaction, together with the INSERT into schema_migrations. Then a broken file leaves no trace, and earlier files stay applied.',
+  'With a single connection, a query on db while a transaction is open would block forever. Look the name up before you begin the transaction, or do it inside with tx.',
+]

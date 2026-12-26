@@ -1,0 +1,100 @@
+id = "06_interfaces"
+title = "Interfaces"
+part = "Core Go"
+summary = 'Describe what something can do, not what it is. Interfaces are the heart of testable, flexible Go.'
+
+[[exercise]]
+id = "shapes"
+dir = "01_shapes"
+title = "If it quacks"
+kind = "complete"
+mode = "test"
+level = 1
+edit = ["shapes.go"]
+concepts = ["interfaces", "implicit implementation", "polymorphism"]
+docs = ["https://go.dev/tour/methods/9"]
+hints = [
+  'There is no `implements` keyword. A type fits an interface as soon as it has all its methods.',
+  'Write `func (s Square) Area() float64` and `func (c Circle) Area() float64`. The circle needs math.Pi from the math package.',
+  'Largest works on any Shape. Keep the best one so far and compare areas. A nil Shape is a good start.',
+]
+
+[[exercise]]
+id = "stringer"
+dir = "02_stringer"
+title = "Teach fmt your types"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["stringer.go"]
+concepts = ["fmt.Stringer", "String method"]
+docs = ["https://pkg.go.dev/fmt#Stringer", "https://go.dev/tour/methods/17"]
+hints = [
+  'fmt looks for a method `String() string` on whatever it prints.',
+  '`fmt.Sprintf` works like Printf but returns the text. `%02d` pads a number with zeros to two digits.',
+  'For Suit, use a switch or index a list: `[...]string{"♣", "♦", "♥", "♠"}[s]`. For an unknown suit return fmt.Sprintf("Suit(%d)", int(s)). Converting to int matters: printing s itself would call String again, forever.',
+]
+
+[[exercise]]
+id = "type_switch"
+dir = "03_type_switch"
+title = "What's in the box?"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["type_switch.go"]
+concepts = ["any", "type assertion", "type switch"]
+docs = ["https://go.dev/tour/methods/15", "https://go.dev/tour/methods/16"]
+hints = [
+  '''`any` can hold every value, but you can't do much with it until you find out what it is.''',
+  '`switch x := v.(type) { case int: ... case string: ... }`. Inside each case x already has that type.',
+  'One case may list several types, or an interface: `case fmt.Stringer:` matches everything that has a String method. `case nil:` matches an empty box. For a list, call Describe on each element.',
+]
+
+[[exercise]]
+id = "nil_interface"
+dir = "04_nil_interface"
+title = "Bug hunt: nil that isn't nil"
+kind = "debug"
+mode = "test"
+level = 3
+edit = ["nil_interface.go"]
+concepts = ["nil interfaces", "typed nil", "returning interfaces"]
+docs = ["https://go.dev/doc/faq#nil_error"]
+hints = [
+  'An interface value holds two things: a type and a value. It is only nil when BOTH are missing.',
+  '`var p *ConsoleLogger` is a nil pointer. Put into a Logger it becomes (type *ConsoleLogger, value nil), and that is not equal to nil.',
+  '''Return a plain `nil` directly when there is no logger. Don't take the detour over a typed variable.''',
+]
+
+[[exercise]]
+id = "readers"
+dir = "05_readers"
+title = "Plug into io.Reader"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["readers.go"]
+concepts = ["io.Reader", "io.Writer", "wrapping", "small interfaces"]
+docs = ["https://pkg.go.dev/io#Reader", "https://go.dev/tour/methods/21"]
+hints = [
+  '''Read(p []byte) fills p with up to len(p) bytes and returns how many. You don't have to produce the data yourself: call `s.r.Read(p)` and look at what arrived.''',
+  'Only the first n bytes of p are valid: work on `p[:n]`, not on p.',
+  'CountingWriter: pass p on to the wrapped writer, add the number it reports to Bytes, and return exactly what it returned.',
+]
+
+[[exercise]]
+id = "notifier"
+dir = "06_notifier"
+title = "Checkpoint: swap the parts"
+kind = "refactor"
+mode = "test"
+level = 3
+edit = ["notifier.go"]
+concepts = ["dependency injection", "accept interfaces", "fakes", "composition"]
+docs = ["https://go.dev/wiki/CodeReviewComments#interfaces"]
+hints = [
+  'Define the interface where it is USED, with only what you need: `type Sender interface { Send(to, msg string) error }`.',
+  'Give Welcomer a field of that interface type and let NewWelcomer take it as a parameter. EmailSender already has the right method.',
+  'Multi: `type Multi []Sender` can have a Send method too! Loop over all senders. Keep the first error, but still try the rest.',
+]

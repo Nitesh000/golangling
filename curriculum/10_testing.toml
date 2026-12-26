@@ -1,0 +1,151 @@
+id = "10_testing"
+title = "Testing"
+part = "Core Go"
+summary = 'Now you write the tests! In these exercises we plant bugs in the code and your tests have to catch them.'
+
+[[exercise]]
+id = "first_test"
+dir = "01_first_test"
+title = "Your first test"
+kind = "write-tests"
+mode = "mutate"
+level = 2
+edit = ["clamp_test.go"]
+concepts = ["testing.T", "t.Errorf", "failure messages"]
+docs = ["https://pkg.go.dev/testing", "https://go.dev/doc/tutorial/add-a-test"]
+hints = [
+  'Tests live in files ending in _test.go. A test is a function `func TestSomething(t *testing.T)`.',
+  'Call the function, compare, and report: `if got := Clamp(5, 1, 10); got != 5 { t.Errorf("Clamp(5, 1, 10) = %d, want 5", got) }`.',
+  'To catch every planted bug, test a value below the range, inside it and above it, and also values exactly on both borders.',
+]
+
+[[exercise.mutant]]
+desc = "values that are too small are not raised"
+file = "clamp.go"
+old = "return low\n"
+new = "return n\n"
+
+[[exercise.mutant]]
+desc = "values that are too big are not lowered"
+file = "clamp.go"
+old = "return high"
+new = "return n"
+
+[[exercise.mutant]]
+desc = "values inside the range are changed"
+file = "clamp.go"
+old = "\treturn n\n}"
+new = "\treturn low\n}"
+
+[[exercise]]
+id = "table_tests"
+dir = "02_table_tests"
+title = "Tables full of cases"
+kind = "write-tests"
+mode = "mutate"
+level = 2
+edit = ["leap_test.go"]
+concepts = ["table-driven tests", "t.Run", "edge cases"]
+docs = ["https://go.dev/wiki/TableDrivenTests", "https://go.dev/blog/subtests"]
+hints = [
+  'Collect cases in a slice of structs with the fields name, year and want, then loop and call `t.Run(tt.name, func(t *testing.T) { ... })`.',
+  'Which kinds of years are there? Normal, divisible by 4, by 100, and by 400.',
+  'Good cases: 2023 false, 2024 true, 1900 false, 2000 true.',
+]
+
+[[exercise.mutant]]
+desc = "centuries are always leap years"
+file = "leap.go"
+old = "year%100 != 0"
+new = "true"
+
+[[exercise.mutant]]
+desc = "every fourth century is forgotten"
+file = "leap.go"
+old = "|| year%400 == 0"
+new = "|| false"
+
+[[exercise.mutant]]
+desc = "every even year is a leap year"
+file = "leap.go"
+old = "year%4 == 0"
+new = "year%2 == 0"
+
+[[exercise.mutant]]
+desc = "there are no normal leap years"
+file = "leap.go"
+old = "year%4 == 0 &&"
+new = "false &&"
+
+[[exercise]]
+id = "fake_clock"
+dir = "03_fake_clock"
+title = "Take control of time"
+kind = "write-tests"
+mode = "mutate"
+level = 3
+edit = ["session_test.go"]
+concepts = ["fakes", "injecting dependencies", "testing errors"]
+docs = ["https://go.dev/doc/tutorial/add-a-test", "https://pkg.go.dev/time"]
+hints = [
+  'Session asks its `Now` function for the time instead of calling time.Now. In a test you can pass your own function, and move time as you like.',
+  '`now := time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)` and `s := NewSession(func() time.Time { return now })`. Later: `now = now.Add(29 * time.Minute)`.',
+  '''Test four things: still valid shortly before the 30 minutes are over, expired after them, that Touch starts the 30 minutes again, and that Touch on an expired session returns ErrExpired and doesn't revive it.''',
+]
+
+[[exercise.mutant]]
+desc = "sessions never expire"
+file = "session.go"
+old = ">= Timeout"
+new = ">= 1000*Timeout"
+
+[[exercise.mutant]]
+desc = "sessions expire far too early"
+file = "session.go"
+old = ">= Timeout"
+new = ">= Timeout/2"
+
+[[exercise.mutant]]
+desc = "Touch doesn't extend the session"
+file = "session.go"
+old = "\ts.last = s.now()\n\treturn nil"
+new = "\treturn nil"
+
+[[exercise.mutant]]
+desc = "Touch revives an expired session"
+file = "session.go"
+old = "\t\treturn ErrExpired"
+new = "\t\ts.last = s.now()\n\t\treturn nil"
+
+[[exercise]]
+id = "helpers"
+dir = "04_helpers"
+title = "Less noise, better failures"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["helpers.go"]
+concepts = ["t.Helper", "t.Fatal vs t.Error", "t.Cleanup", "t.TempDir"]
+docs = ["https://pkg.go.dev/testing#T.Helper", "https://pkg.go.dev/testing#T.Cleanup"]
+hints = [
+  '''`t.Helper()` as the first line of a helper makes failures point at the caller's line instead of the helper's.''',
+  'AssertEqual should mark the test as failed but let it go on: Errorf. AssertNoError should stop it: Fatalf.',
+  '''TempStore registers the cleanup itself with `t.Cleanup(func() { ... })`, so callers can't forget it.''',
+]
+
+[[exercise]]
+id = "fuzzing"
+dir = "05_fuzzing"
+title = "Let the computer find the bug"
+kind = "debug"
+mode = "test"
+level = 3
+edit = ["fuzzing.go"]
+concepts = ["fuzzing", "round-trip properties", "edge cases"]
+docs = ["https://go.dev/doc/tutorial/fuzz", "https://go.dev/doc/security/fuzz/"]
+hints = [
+  'The property to keep: `Decode(Encode(s))` gives back s for EVERY string. The failing input printed below is the counterexample.',
+  'Encode writes the count before the character. What does "3a" mean if the text itself contains digits? And what about characters longer than one byte?',
+  'Ranging over a string gives runes, indexing gives bytes. Loop over `[]rune(s)`. For digits, put a separator between count and character, for example `3:a`, so Decode always knows where the number ends.',
+  '''Text that isn't valid UTF-8 can't survive a trip through runes. Working on single bytes (`s[i]`, and a []byte result) avoids runes altogether and handles everything.''',
+]

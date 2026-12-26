@@ -1,0 +1,117 @@
+id = "11_stdlib"
+title = "Standard library"
+part = "Core Go"
+summary = '''JSON, files, time, text and logging. Go's standard library is so good that many services need little else.'''
+
+[[exercise]]
+id = "json1"
+dir = "01_json1"
+title = "Talking JSON"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["json1.go"]
+concepts = ["encoding/json", "struct tags", "omitempty", "unknown fields"]
+docs = ["https://pkg.go.dev/encoding/json", "https://go.dev/blog/json"]
+hints = [
+  'A tag tells the encoder the JSON name: `Name string` followed by `json:"name"` in backticks.',
+  '`json:"-"` hides a field completely, `json:"email,omitempty"` leaves it out when empty.',
+  'For strict parsing use a decoder: `dec := json.NewDecoder(strings.NewReader(s)); dec.DisallowUnknownFields(); err := dec.Decode(&u)`.',
+]
+
+[[exercise]]
+id = "json2"
+dir = "02_json2"
+title = "JSON with your own rules"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["json2.go"]
+concepts = ["json.Marshaler", "json.Unmarshaler", "pointers for optional fields"]
+docs = ["https://pkg.go.dev/encoding/json#Marshaler", "https://pkg.go.dev/time#ParseDuration"]
+hints = [
+  'A type with `MarshalJSON() ([]byte, error)` writes its own JSON; `UnmarshalJSON(data []byte) error`, with a POINTER receiver, reads it.',
+  'Let the json package deal with the quotes: `json.Marshal(time.Duration(d).String())`, and in the other direction `var s string; json.Unmarshal(data, &s)`.',
+  '''A plain int can't tell "missing" from 0, but `*int` can: nil means the field wasn't there.''',
+]
+
+[[exercise]]
+id = "files"
+dir = "03_files"
+title = "Reading and writing files"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["files.go"]
+concepts = ["os", "bufio.Scanner", "filepath", "io/fs"]
+docs = ["https://pkg.go.dev/os", "https://pkg.go.dev/bufio#Scanner", "https://pkg.go.dev/path/filepath#WalkDir"]
+hints = [
+  '`f, err := os.Open(path)`, check the error, `defer f.Close()`. Then `sc := bufio.NewScanner(f)`, `for sc.Scan() { sc.Text() }`, and at the end `return n, sc.Err()`.',
+  'AppendLine: `os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)`.',
+  '''FindGo: `filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error { ... })`. Return err if it isn't nil, skip directories, compare `filepath.Ext(path)`, and shorten the result with `filepath.Rel(root, path)`.''',
+]
+
+[[exercise]]
+id = "time1"
+dir = "04_time1"
+title = "Dates, zones and deadlines"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["time1.go"]
+concepts = ["time.Time", "layouts", "durations", "time zones"]
+docs = ["https://pkg.go.dev/time#pkg-constants", "https://pkg.go.dev/time#Time.AddDate"]
+hints = [
+  '''Go's layouts are written with one special moment: `2006-01-02 15:04:05` (1 2 3 4 5 6 in American order). `time.DateOnly` is "2006-01-02".''',
+  'DaysUntil: parse both dates, subtract with `b.Sub(a)`, and divide the hours by 24.',
+  'InZone: `loc, err := time.LoadLocation(zone)`, then `t.In(loc).Format("Mon 15:04")`.',
+]
+
+[[exercise]]
+id = "regex_text"
+dir = "05_regex_text"
+title = "Text surgery"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["regex_text.go"]
+concepts = ["strings", "regexp", "submatches", "compile once"]
+docs = ["https://pkg.go.dev/strings", "https://pkg.go.dev/regexp/syntax"]
+hints = [
+  '`strings.Cut(line, "=")` splits at the first separator and tells you whether it was there. `strings.TrimSpace` removes the spaces around.',
+  'Compile patterns once, in a package variable: `var emailRE = regexp.MustCompile(...)`. Write them in backticks so that \w needs no double backslash.',
+  '`([\w.+-]+)@([\w-]+\.[\w.-]+)` has two groups. `emailRE.ReplaceAllString(s, "***@$2")` keeps the second one.',
+]
+
+[[exercise]]
+id = "slog1"
+dir = "06_slog1"
+title = "Logs that machines can read"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["slog1.go"]
+concepts = ["log/slog", "structured logging", "levels", "With", "redaction"]
+docs = ["https://pkg.go.dev/log/slog", "https://go.dev/blog/slog"]
+hints = [
+  'A logger is made of a handler: `slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: level}))`.',
+  '`logger.Info("order paid", "id", 7, "cents", 1250)`: a constant message followed by pairs of key and value. `logger.With("service", "shop")` adds a pair to every line.',
+  'To hide secrets, set ReplaceAttr in the options: a function that gets each attribute and returns it, changed or not. For the key "password" return `slog.String("password", "[hidden]")`.',
+]
+
+[[exercise]]
+id = "cli_flags"
+dir = "07_cli_flags"
+title = "Checkpoint: your own grep"
+kind = "project"
+mode = "test"
+level = 3
+edit = ["cli_flags.go"]
+concepts = ["flag", "testable main", "exit codes", "io interfaces"]
+docs = ["https://pkg.go.dev/flag"]
+hints = [
+  '`fs := flag.NewFlagSet("minigrep", flag.ContinueOnError)`, `ignore := fs.Bool("i", false, "ignore case")`, then `fs.Parse(args)`. What remains is in fs.Args().',
+  '''Send the FlagSet's own messages to stderr with `fs.SetOutput(stderr)`.''',
+  'Scan stdin line by line and count line numbers yourself. With -i compare the lowercase versions of both, but print the original line.',
+  'Keep a counter of matching lines: it decides between exit code 0 and 1, and it is what -c prints.',
+]

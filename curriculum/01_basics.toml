@@ -1,0 +1,138 @@
+id = "01_basics"
+title = "Basics"
+part = "Foundations"
+summary = 'Programs, variables, types and printing. Everything else in Go is built from these pieces, so take your time here.'
+
+[[exercise]]
+id = "hello"
+dir = "01_hello"
+title = "Hello, Gopher!"
+kind = "fix"
+mode = "run"
+level = 1
+edit = ["hello.go"]
+concepts = ["package main", "func main", "fmt.Println"]
+docs = ["https://go.dev/tour/basics/1"]
+hints = [
+  'Read the first error only. It names the file, the line and the column where Go got confused.',
+  'Text in Go starts and ends with a double quote. One of the lines has only one of them.',
+  'After that, look closely at the function name on the last Println. Go names are case sensitive, and names you can use from another package always start with a capital letter.',
+]
+expect = '''
+Hello, Gopher!
+Let's learn Go.
+'''
+
+[[exercise]]
+id = "variables"
+dir = "02_variables"
+title = "Boxes with names"
+kind = "complete"
+mode = "run"
+level = 1
+edit = ["variables.go"]
+concepts = ["var", "basic types", "zero values"]
+docs = ["https://go.dev/tour/basics/8", "https://go.dev/tour/basics/12"]
+hints = [
+  'A declaration looks like `var name type = value`. For example: `var city string = "Pune"`.',
+  'Whole numbers are `int`, numbers with decimals are `float64`, text is `string`, yes/no is `bool`.',
+  'A variable without a value gets its "zero value": 0, "" or false. So `var bugs int` is already enough for bugs.',
+]
+expect = '''
+Gopher is 16 years old
+Height: 0.35 m
+Loves Go: true
+Bugs so far: 0
+'''
+
+[[exercise]]
+id = "short_vars"
+dir = "03_short_vars"
+title = "The := shortcut"
+kind = "fix"
+mode = "run"
+level = 1
+edit = ["short_vars.go"]
+concepts = ["short declaration", "assignment", "unused variables"]
+docs = ["https://go.dev/tour/basics/10"]
+hints = [
+  '`:=` creates a variable. `=` changes one that already exists.',
+  '`score` exists after the first line. Which of the two operators should the second one use?',
+  'Go refuses to compile unused variables. If nothing reads `level`, does the program need it?',
+]
+expect = '''
+score: 25
+'''
+
+[[exercise]]
+id = "constants"
+dir = "04_constants"
+title = "Things that never change"
+kind = "complete"
+mode = "test"
+level = 1
+edit = ["constants.go"]
+concepts = ["const", "iota"]
+docs = ["https://go.dev/tour/basics/15", "https://go.dev/ref/spec#Iota"]
+hints = [
+  '''A constant is declared with `const Name = value`. A group goes in parentheses: `const ( A = 1 
+ B = 2 )`, one per line.''',
+  'In a const group, `iota` is 0 on the first line and grows by one per line. The lines after it repeat the expression.',
+  '`Monday Weekday = iota + 1` makes Monday 1. Then list Tuesday to Sunday on their own lines with nothing after them.',
+]
+
+[[exercise]]
+id = "conversions"
+dir = "05_conversions"
+title = "No silent mixing"
+kind = "fix"
+mode = "test"
+level = 1
+edit = ["conversions.go"]
+concepts = ["type conversion", "integer division", "strconv"]
+docs = ["https://go.dev/tour/basics/13", "https://pkg.go.dev/strconv#Itoa"]
+hints = [
+  'Go never converts types for you. Convert with the type name: `float64(n)` or `int(x)`.',
+  'Average: `sum / count` on two ints cuts off the decimals. Convert both to float64 BEFORE dividing.',
+  '''Label: numbers and text can't be added. `strconv.Itoa(n)` turns an int into text. `string(n)` looks right but gives you a Unicode character instead.''',
+]
+
+[[exercise]]
+id = "printing"
+dir = "06_printing"
+title = "A receipt with Printf"
+kind = "complete"
+mode = "run"
+level = 2
+edit = ["printing.go"]
+concepts = ["fmt.Printf", "format verbs", "padding"]
+docs = ["https://pkg.go.dev/fmt#hdr-Printing"]
+hints = [
+  'Verbs are placeholders: `%s` text, `%d` whole numbers, `%.2f` a decimal number with two digits, `%q` text in quotes, `%T` the type.',
+  'A number sets the width. `%-10s` pads text on the right to 10 characters, `%6.2f` pads a price on the left to 6.',
+  '''The item lines are `"%-10s x%d %6.2f
+"`. Printf doesn't add a line break, so don't forget `\
+`.''',
+]
+expect = '''
+Coffee     x2   7.00
+Cake       x1   4.25
+Total: 11.25
+Customer "Ada" is a string
+'''
+
+[[exercise]]
+id = "scope"
+dir = "07_scope"
+title = "Quiz: which x is it?"
+kind = "predict"
+mode = "test"
+level = 2
+edit = ["scope.go"]
+concepts = ["scope", "shadowing"]
+docs = ["https://go.dev/ref/spec#Declarations_and_scope"]
+hints = [
+  'Every pair of braces is a new scope. `:=` inside it makes a NEW variable, even if one with that name exists outside.',
+  '`=` inside braces changes the variable from outside.',
+  'In puzzle 1 the inner x disappears at the closing brace. In puzzle 2 there is only one x.',
+]

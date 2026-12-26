@@ -1,0 +1,47 @@
+{{template "head" .}}
+<header class="sky">
+{{template "nav" .}}
+<div class="hero">
+  <pre class="logo" role="img" aria-label="Golangling, with a small gopher made of text">{{.Logo}}</pre>
+  <h1>Learn Go by fixing small programs</h1>
+  <p class="lead">{{.Total}} broken or half-finished programs, from your first <code>Println</code> to a load balancer. Repair them in your own editor. Every save is checked, and every error is explained.</p>
+  <pre class="cmd"><code>git clone {{.Repo}}
+cd golangling
+go run .</code></pre>
+  <p class="note">You need <a href="https://go.dev/dl/">Go</a> and Git. Nothing else.</p>
+</div>
+</header>
+<main id="main">
+<section class="how">
+  <figure class="shot"><img src="dashboard.png" alt="The dashboard in a terminal: chapters with progress bars on the left, details of the selected exercise on the right" width="1619" height="1170"></figure>
+  <div class="cols">
+    <div><h2>Errors in plain English</h2><p>The compiler says <code>mismatched types int and float64</code>. Golangling shows you the line, tells you why Go refuses, and what to try next.</p></div>
+    <div><h2>Hints before answers</h2><p>Three to five hints per exercise go from a nudge to nearly the solution. The full solutions live in a separate folder, out of sight until you ask.</p></div>
+    <div><h2>More than fill in the blank</h2><p>Hunt bugs, predict output, write tests that must catch planted bugs, make slow code fast, and finish chapters with a small project.</p></div>
+  </div>
+</section>
+<div id="course" class="dig">
+<h2 class="digtitle">Dig your way down</h2>
+<p class="digsub">{{.Chapters}} chapters in the order you need them. The deeper you get, the closer you are to the code that runs in production.</p>
+{{range $i, $p := .Parts}}<section class="layer l{{$i}}">
+  <div class="inner"><h3>{{.Name}}</h3>
+  <ol>{{range .Chapters}}
+    <li value="{{.Number}}"><a href="learn/{{.Slug}}/"><strong>{{.Title}}</strong><span class="n">{{len .Exercises}} exercises</span><span class="t">{{.Topics}}</span></a></li>{{end}}
+  </ol></div>
+</section>
+{{end}}</div>
+<section class="bottom">
+  <div class="inner">
+  <h2 id="start">Get started</h2>
+  <ol class="steps">
+    <li>Install Go from <a href="https://go.dev/dl/">go.dev/dl</a>, then clone the repository and open the folder in your editor.</li>
+    <li>Run <code>go run .</code> in a terminal, and press <kbd>c</kbd> to begin with the first exercise.</li>
+    <li>Edit the file it names and save. When it turns green, press <kbd>n</kbd> for the next one. <kbd>h</kbd> gives you a hint.</li>
+  </ol>
+  <p>Prefer plain commands? <code>go run . check</code>, <code>go run . hint</code> and <code>go run . next</code> work without the dashboard.</p>
+  <h2>Questions</h2>
+  {{range .Questions}}<details><summary>{{.Q}}</summary><p>{{.A}}</p></details>
+  {{end}}</div>
+</section>
+</main>
+{{template "foot" .}}

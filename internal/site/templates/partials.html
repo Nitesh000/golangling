@@ -1,0 +1,39 @@
+{{define "head"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+{{if .Description}}<meta name="description" content="{{.Description}}">
+<link rel="canonical" href="{{.Base}}{{or .Path "/"}}">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Golangling">
+<meta property="og:title" content="{{.Title}}">
+<meta property="og:description" content="{{.Description}}">
+<meta property="og:url" content="{{.Base}}{{or .Path "/"}}">
+<meta property="og:image" content="{{.Base}}/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Golangling: learn Go by fixing small programs">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{{.JSONLD}}</script>
+{{else}}<meta name="robots" content="noindex">
+{{end}}<meta name="theme-color" content="#d6f0f6">
+<link rel="icon" href="{{.Root}}/favicon.svg" type="image/svg+xml">
+<link rel="sitemap" type="application/xml" href="{{.Root}}/sitemap.xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="{{.Root}}/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+{{end}}
+
+{{define "nav"}}<nav class="top" aria-label="Main"><a class="name" href="{{.Root}}/">golangling</a><span><a href="{{.Root}}/#course">Course</a><a href="{{.Root}}/#start">Get started</a><a href="{{.Repo}}">GitHub</a></span></nav>{{end}}
+
+{{define "foot"}}<footer><p>Golangling is inspired by <a href="https://github.com/rust-lang/rustlings">Rustlings</a> and made for people who learn by doing. Found a mistake or an idea for an exercise? <a href="{{.Repo}}/issues">Tell us on GitHub</a>.</p></footer>
+</body>
+</html>
+{{end}}

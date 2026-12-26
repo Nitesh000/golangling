@@ -1,0 +1,81 @@
+id = "22_capstones"
+title = "Capstone projects"
+part = "Industry expert"
+summary = 'Four small versions of real infrastructure, each built from everything you have learned. Finish these and you can call yourself a Go developer.'
+
+[[exercise]]
+id = "url_shortener"
+dir = "01_url_shortener"
+title = "URL shortener"
+kind = "project"
+mode = "test"
+level = 4
+race = true
+edit = ["url_shortener.go"]
+concepts = ["API design", "base62", "storage interface", "redirects", "concurrency"]
+docs = ["https://en.wikipedia.org/wiki/URL_shortening", "https://pkg.go.dev/net/http#Redirect"]
+hints = [
+  'Work in small steps: Encode, the memory store, then the handlers. Run the check after each one.',
+  'Base62 works like writing a number in decimal, just with 62 digits: take id % 62, then id /= 62, until it is 0. The digits come out in reverse order.',
+  'The store keeps two maps under one lock: code to link, and URL to code (to find duplicates).',
+  'Validate with url.Parse: the scheme must be http or https, and Host must not be empty. That also keeps out javascript: links.',
+  'Count the hit in the same locked section in which you look up the link. `http.Redirect(w, r, target, http.StatusFound)` sends the browser on.',
+]
+
+[[exercise]]
+id = "kv_store"
+dir = "02_kv_store"
+title = "A database that survives crashes"
+kind = "project"
+mode = "test"
+level = 5
+race = true
+edit = ["kv_store.go"]
+concepts = ["write-ahead log", "durability", "recovery", "compaction", "atomic rename"]
+docs = ["https://en.wikipedia.org/wiki/Write-ahead_logging", "https://pkg.go.dev/os#File.Sync"]
+hints = [
+  'Idea: the data lives in a map. Every change is first appended to a log file, then applied to the map. Opening replays the log.',
+  'One JSON object per line is a simple format: {"k":"name","v":"ada"} and {"k":"name","del":true}. JSON escapes line breaks for you, so every record is exactly one line.',
+  'A crash can cut off the last line. On opening, stop at the first line that is incomplete or not valid JSON, and use f.Truncate(offset) to remove it. Otherwise the next record gets glued to the garbage.',
+  '''Count the offset yourself: with bufio.Reader and ReadBytes('
+') it grows by len(line). At io.EOF, what's left has no line break, so it is incomplete.''',
+  'Compact: write the current map to path+".tmp", Sync, Close, close the old log, os.Rename over it, and open it again for appending. Rename replaces a file in one step, so a crash leaves either the old file or the new one.',
+]
+
+[[exercise]]
+id = "job_queue"
+dir = "03_job_queue"
+title = "Background job queue"
+kind = "project"
+mode = "test"
+level = 5
+race = true
+edit = ["job_queue.go"]
+concepts = ["worker pool", "retries", "delayed jobs", "draining", "panic safety"]
+docs = ["https://pkg.go.dev/github.com/hibiken/asynq", "https://pkg.go.dev/testing/synctest"]
+hints = [
+  'Start the workers in New. Each runs `for job := range q.jobs`. Enqueue sends to a buffered channel with a non-blocking select, and returns ErrFull.',
+  'A panicking job must not kill its worker. Run each attempt in a small function with a deferred recover that turns the panic into an error.',
+  'Retries: loop from 1 to MaxAttempts inside the worker and sleep Backoff between attempts. After the last one, call OnDead.',
+  'Closing: Enqueue may never send on a closed channel. Guard a `closed` flag AND the send with the same mutex, and close the channel under it too.',
+  'Shutdown waits for the workers in a goroutine (`go func() { q.wg.Wait(); close(done) }()`) and selects between done and ctx.Done(). If time runs out, cancel the context that the jobs get, and return ctx.Err().',
+]
+
+[[exercise]]
+id = "load_balancer"
+dir = "04_load_balancer"
+title = "Load balancer with health checks"
+kind = "project"
+mode = "test"
+level = 5
+race = true
+edit = ["load_balancer.go"]
+concepts = ["reverse proxy", "round robin", "health checks", "failover", "atomics"]
+docs = ["https://pkg.go.dev/net/http/httputil#ReverseProxy", "https://www.nginx.com/resources/glossary/round-robin-load-balancing/"]
+hints = [
+  'One backend: its URL, an `atomic.Bool` for healthy, and a `*httputil.ReverseProxy`, created once with a Rewrite function that calls `r.SetURL(target)` and `r.SetXForwarded()`.',
+  'Round robin: an atomic counter. Start at counter % n and take the first healthy backend from there, looking at most n times.',
+  '''Failover: the proxy's ErrorHandler is called when the backend can't be reached. Mark it as unhealthy there and pass the request to the next one. Count the tries in the request's context, or loop in ServeHTTP.''',
+  'Only repeat what is safe: GET and HEAD. A POST may have reached the backend already, and running it twice could pay twice. Answer 502 instead.',
+  'CheckNow asks all backends for /healthz at the same time, with a client timeout. Only status 200 is healthy. That is also how a backend comes back.',
+]

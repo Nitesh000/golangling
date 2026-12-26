@@ -1,0 +1,23 @@
+{{template "head" .}}
+<header class="sky short">{{template "nav" .}}
+<div class="hero"><p class="crumb"><a href="{{.Root}}/#course">Course</a> / {{.Chapter.Part}}</p>
+<h1>{{.Chapter.Title}} exercises in Go</h1>
+<p class="lead">{{.Chapter.Summary}}</p></div></header>
+<main id="main" class="chapter">
+{{range .Chapter.Exercises}}<article id="{{.ID}}">
+  <h2>{{.Title}}</h2>
+  <p class="meta"><span>{{.Kind}}</span><span aria-label="Difficulty {{.Level}} of 5">{{.Stars}}</span></p>
+  <p class="concepts">{{range $i, $c := .Concepts}}{{if $i}} · {{end}}{{$c}}{{end}}</p>
+  <div class="intro">{{.Intro}}</div>
+  <p class="run"><code>go run . check {{.ID}}</code></p>
+  {{if .Docs}}<p class="docs">Background: {{range $i, $d := .Docs}}{{if $i}}, {{end}}<a href="{{$d}}">{{$d}}</a>{{end}}</p>{{end}}
+</article>
+{{end}}
+<aside class="cta"><h2>Do these exercises yourself</h2>
+<pre class="cmd"><code>git clone {{.Repo}}
+cd golangling
+go run . list {{.Chapter.ID}}</code></pre>
+<p>Hints, solutions and instant feedback are included. <a href="{{.Root}}/#start">How it works</a></p></aside>
+<nav class="pager" aria-label="Chapters">{{with .Prev}}<a rel="prev" href="../{{.Slug}}/">← {{.Title}}</a>{{else}}<span></span>{{end}}{{with .Next}}<a rel="next" href="../{{.Slug}}/">{{.Title}} →</a>{{end}}</nav>
+</main>
+{{template "foot" .}}

@@ -1,0 +1,7 @@
+# your progress and backups
+.golangling/
+# built binary
+/golangling
+/golangling.exe
+.DS_Store
+/_site/

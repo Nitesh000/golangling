@@ -1,0 +1,101 @@
+id = "05_structs_pointers"
+title = "Structs & pointers"
+part = "Foundations"
+summary = 'Model real things with structs, give them behaviour with methods, and learn when Go copies and when it shares.'
+
+[[exercise]]
+id = "pointers1"
+dir = "01_pointers1"
+title = "Follow the arrow"
+kind = "complete"
+mode = "test"
+level = 1
+edit = ["pointers1.go"]
+concepts = ["pointers", "address-of", "dereference", "nil"]
+docs = ["https://go.dev/tour/moretypes/1"]
+hints = [
+  '`*int` is a pointer to an int. With `p *int`, `*p` is the value it points at: `*p = 5` changes it.',
+  'Swap both values in one go: `*a, *b = *b, *a`.',
+  'ValueOr: compare the pointer with nil BEFORE following it.',
+]
+
+[[exercise]]
+id = "structs1"
+dir = "02_structs1"
+title = "Order up!"
+kind = "complete"
+mode = "test"
+level = 1
+edit = ["structs1.go"]
+concepts = ["struct types", "literals", "nested data"]
+docs = ["https://go.dev/tour/moretypes/2"]
+hints = [
+  'A struct lists its fields: `type Item struct { Name string; Price int; Quantity int }`, usually one per line.',
+  'Create one with field names: `Item{Name: "Tea", Price: 250, Quantity: 2}`.',
+  'Total: loop over `o.Items` and add up `it.Price * it.Quantity`.',
+]
+
+[[exercise]]
+id = "methods"
+dir = "03_methods"
+title = "Bug hunt: the bank that forgets"
+kind = "debug"
+mode = "test"
+level = 2
+edit = ["methods.go"]
+concepts = ["methods", "value receiver", "pointer receiver"]
+docs = ["https://go.dev/tour/methods/4", "https://go.dev/doc/faq#methods_on_values_or_pointers"]
+hints = [
+  '`func (a Account) ...` receives a COPY of the account. Changes to the copy vanish when the method returns.',
+  '`func (a *Account) ...` receives a pointer, so it changes the real one. Calling stays the same: `acc.Deposit(5)`.',
+  'If one method needs a pointer receiver, give all methods of that type one. Mixing them is legal but confusing. Then look at PayInterest: what does `range` give you?',
+]
+
+[[exercise]]
+id = "constructors"
+dir = "04_constructors"
+title = "Born ready"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["constructors.go"]
+concepts = ["constructor functions", "encapsulation", "useful zero value"]
+docs = ["https://go.dev/doc/effective_go#composite_literals"]
+hints = [
+  'Go has no constructors, just functions named New... by convention. Return a pointer to a ready struct: `return &Inventory{stock: map[string]int{}}`.',
+  'Writing to a nil map crashes. That is why NewInventory has to create it.',
+  '''Lowercase fields can't be reached from other packages. The methods are the only way in, so they can protect the rules (never below zero).''',
+]
+
+[[exercise]]
+id = "embedding"
+dir = "05_embedding"
+title = "Built from parts"
+kind = "refactor"
+mode = "test"
+level = 2
+edit = ["embedding.go"]
+concepts = ["struct embedding", "promoted methods", "composition"]
+docs = ["https://go.dev/doc/effective_go#embedding"]
+hints = [
+  '''Write a type's name without a field name inside a struct to embed it: `type Robot struct { Engine; Name string }`.''',
+  'The fields and methods of the embedded type can now be used directly: `robot.Start()`.',
+  'Drone wants its own Status. Define `func (d *Drone) Status() string` and call the embedded one inside with `d.Engine.Status()`.',
+]
+
+[[exercise]]
+id = "linked_list"
+dir = "06_linked_list"
+title = "Checkpoint: a stack of plates"
+kind = "project"
+mode = "test"
+level = 3
+edit = ["linked_list.go"]
+concepts = ["linked data", "nil as the end", "pointers to structs"]
+docs = ["https://go.dev/tour/moretypes/1"]
+hints = [
+  'A node holds a value and a pointer to the node below it: `type node struct { value string; next *node }`.',
+  '''Push: the new node's next is the old top, then the new node becomes the top.''',
+  'Pop: if top is nil return "", false. Otherwise remember top.value, move top to top.next, and return the value.',
+  'Reverse: walk down the list and flip every arrow. You need three names: prev, cur, next.',
+]

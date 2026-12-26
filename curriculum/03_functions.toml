@@ -1,0 +1,124 @@
+id = "03_functions"
+title = "Functions"
+part = "Foundations"
+summary = 'Several results, functions as values, closures and defer. These are the habits that make Go code look like Go.'
+
+[[exercise]]
+id = "signatures"
+dir = "01_signatures"
+title = "Say what you take and give"
+kind = "fix"
+mode = "test"
+level = 1
+edit = ["signatures.go"]
+concepts = ["parameters", "results", "exported names"]
+docs = ["https://go.dev/tour/basics/4"]
+hints = [
+  'A function that gives something back names the type after the parentheses: `func Double(n int) int`.',
+  'Greet promises a string but forgets to `return` it.',
+  'When parameters share a type you may write it once: `func Area(width, height int) int`.',
+]
+
+[[exercise]]
+id = "multi_return"
+dir = "02_multi_return"
+title = "Two answers at once"
+kind = "complete"
+mode = "test"
+level = 1
+edit = ["multi_return.go"]
+concepts = ["multiple results", "comma ok", "blank identifier"]
+docs = ["https://go.dev/tour/basics/6"]
+hints = [
+  'Return several values with a comma: `return a / b, a % b`.',
+  'The pattern `value, ok` is everywhere in Go. ok tells the caller whether the value can be trusted.',
+  'When b is 0, return `0, 0, false` BEFORE dividing, because dividing by zero crashes the program.',
+]
+
+[[exercise]]
+id = "variadic"
+dir = "03_variadic"
+title = "As many as you like"
+kind = "complete"
+mode = "test"
+level = 1
+edit = ["variadic.go"]
+concepts = ["variadic parameters", "spreading a slice"]
+docs = ["https://go.dev/ref/spec#Passing_arguments_to_..._parameters"]
+hints = [
+  '`func Sum(nums ...int)` can be called with any number of ints. Inside, nums is an ordinary list you can loop over.',
+  '`for _, n := range nums` visits every value. The `_` ignores the position.',
+  'To pass a list you already have, spread it with three dots: `Sum(nums...)`.',
+]
+
+[[exercise]]
+id = "func_values"
+dir = "04_func_values"
+title = "Functions are values"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["func_values.go"]
+concepts = ["function types", "passing functions", "anonymous functions"]
+docs = ["https://go.dev/tour/moretypes/24"]
+hints = [
+  'A parameter of type `func(int) int` is called like any function: `f(x)`.',
+  'Repeat: loop `times` times and each time do `x = f(x)`.',
+  'Compose has to RETURN a function: `return func(x int) int { return g(f(x)) }`.',
+]
+
+[[exercise]]
+id = "closures"
+dir = "05_closures"
+title = "Functions with a memory"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["closures.go"]
+concepts = ["closures", "captured variables"]
+docs = ["https://go.dev/tour/moretypes/25"]
+hints = [
+  'A function literal can use variables from the function around it, and they stay alive as long as the literal does.',
+  'Counter: declare `count := 0`, then `return func() int { count++; return count }` (on separate lines).',
+  'Account: two function literals can share the same `balance` variable. Return both.',
+]
+
+[[exercise]]
+id = "defers"
+dir = "06_defers"
+title = "Clean up later"
+kind = "complete"
+mode = "run"
+level = 2
+edit = ["defers.go"]
+concepts = ["defer", "last in first out"]
+docs = ["https://go.dev/tour/flowcontrol/12", "https://go.dev/blog/defer-panic-and-recover"]
+hints = [
+  '`defer f()` runs f when the surrounding function returns, whichever way it returns.',
+  'Several defers run in reverse order: the last one registered runs first, like a stack of plates.',
+  'Put `defer fmt.Println("lights off")` right after "lights on", and `defer fmt.Println("oven off")` right after "oven on".',
+]
+expect = '''
+lights on
+oven on
+baking bread
+oven off
+lights off
+bakery closed
+'''
+
+[[exercise]]
+id = "recursion"
+dir = "07_recursion"
+title = "Climbing stairs"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["recursion.go"]
+concepts = ["recursion", "base case", "memoisation"]
+docs = ["https://go.dev/doc/effective_go#functions"]
+hints = [
+  'The last move onto step n was either one step (from n-1) or two (from n-2). So ways(n) = ways(n-1) + ways(n-2).',
+  'Base cases: there is 1 way to stand on step 0 and 1 way to reach step 1. Without them the recursion never ends.',
+  'Calling itself twice gets extremely slow for 80 steps. Go forward in a loop instead, remembering just the last two results: `a, b = b, a+b`.',
+]

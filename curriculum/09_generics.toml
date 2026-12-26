@@ -1,0 +1,85 @@
+id = "09_generics"
+title = "Generics & iterators"
+part = "Core Go"
+summary = 'Write a function once and use it for many types, without giving up type safety.'
+
+[[exercise]]
+id = "generics1"
+dir = "01_generics1"
+title = "One function, many types"
+kind = "refactor"
+mode = "test"
+level = 2
+edit = ["generics1.go"]
+concepts = ["type parameters", "constraints", "comparable", "cmp.Ordered"]
+docs = ["https://go.dev/tour/generics/1", "https://go.dev/blog/intro-generics"]
+hints = [
+  'Type parameters go in square brackets after the name: `func First[T any](s []T) T`.',
+  'The constraint says what T can do. `any`: nothing special. `comparable`: works with ==. `cmp.Ordered`: works with < and >.',
+  'Index needs ==, so its T is `comparable`. Max needs >, so its T is `cmp.Ordered`. In Max, start with `best := first` and loop over rest.',
+]
+
+[[exercise]]
+id = "map_filter_reduce"
+dir = "02_map_filter_reduce"
+title = "The functional toolbox"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["map_filter_reduce.go"]
+concepts = ["several type parameters", "function arguments", "inference"]
+docs = ["https://go.dev/blog/deconstructing-type-parameters"]
+hints = [
+  'Map changes the type: `func Map[T, U any](s []T, f func(T) U) []U`.',
+  'Filter keeps the elements for which keep(v) is true; the type stays the same.',
+  'Reduce carries a result along: start with `acc := start`, then for each v `acc = f(acc, v)`.',
+]
+
+[[exercise]]
+id = "generic_types"
+dir = "03_generic_types"
+title = "A set of anything"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["generic_types.go"]
+concepts = ["generic types", "methods on generic types", "zero value of T"]
+docs = ["https://go.dev/tour/generics/2"]
+hints = [
+  '`type Set[T comparable] struct { items map[T]struct{} }`. Map keys must be comparable. struct{} takes no memory, which makes it the usual value type for sets.',
+  'Methods repeat the parameter without its constraint: `func (s *Set[T]) Add(v T)`.',
+  'To let `var s Set[int]` work without a constructor, create the map inside Add when it is nil. Reading from a nil map is fine.',
+]
+
+[[exercise]]
+id = "iterators"
+dir = "04_iterators"
+title = "Teach range new tricks"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["iterators.go"]
+concepts = ["iter.Seq", "range over functions", "yield", "lazy evaluation"]
+docs = ["https://go.dev/blog/range-functions", "https://pkg.go.dev/iter"]
+hints = [
+  'An iterator is a function that gets a function called yield, and calls it once per value: `return func(yield func(int) bool) { ... }`.',
+  'yield returns false when the loop was left with break. Then you must return at once: `if !yield(v) { return }`.',
+  'Take: `for v := range seq { if n <= 0 { return }; if !yield(v) { return }; n-- }`. Careful: check n before asking seq for one more value than needed.',
+]
+
+[[exercise]]
+id = "lru_cache"
+dir = "05_lru_cache"
+title = "Checkpoint: a cache that forgets"
+kind = "project"
+mode = "test"
+level = 4
+edit = ["lru_cache.go"]
+concepts = ["LRU cache", "container/list", "generic structs"]
+docs = ["https://pkg.go.dev/container/list"]
+hints = [
+  'You need two structures: a map to find an entry quickly, and a list that keeps the order of use.',
+  'container/list has PushFront, MoveToFront, Back and Remove. Keep `map[K]*list.Element`, and store the key inside the element too, so you can delete the map entry when evicting.',
+  'Get: found? MoveToFront. Put: known key? Update and MoveToFront. New key and full? Remove Back() from the list and the map first.',
+  '''An element's Value is `any`. Get your entry back with a type assertion: `el.Value.(*entry[K, V])`.''',
+]

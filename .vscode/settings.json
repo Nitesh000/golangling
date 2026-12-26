@@ -1,0 +1,9 @@
+{
+  // The answers are out of sight, so you don't trip over them. When you want
+  // one: go run . solution
+  "files.exclude": { "solutions": true, "curriculum": true },
+  "search.exclude": { "solutions": true, "curriculum": true },
+
+  // Unsolved exercises are supposed to be broken. Don't paint the file list red.
+  "problems.decorations.enabled": false
+}

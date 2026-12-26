@@ -1,0 +1,100 @@
+id = "07_errors"
+title = "Errors"
+part = "Core Go"
+summary = 'In Go, errors are ordinary values. Return them, add context, inspect them. Handling them well separates hobby code from production code.'
+
+[[exercise]]
+id = "errors1"
+dir = "01_errors1"
+title = "Things go wrong"
+kind = "complete"
+mode = "test"
+level = 1
+edit = ["errors1.go"]
+concepts = ["error values", "errors.New", "fmt.Errorf", "early return"]
+docs = ["https://go.dev/tour/methods/19", "https://go.dev/blog/error-handling-and-go"]
+hints = [
+  'By convention the error is the last result. `nil` means everything is fine.',
+  '`return 0, errors.New("...")` for a fixed message, `fmt.Errorf("... %q", s)` to include details.',
+  'ParseAge: `n, err := strconv.Atoi(s)`, then `if err != nil { return 0, ... }`, then the range checks, and `return n, nil` at the end.',
+]
+
+[[exercise]]
+id = "wrapping"
+dir = "02_wrapping"
+title = "Leave a trail"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["wrapping.go"]
+concepts = ["sentinel errors", "%w", "errors.Is"]
+docs = ["https://go.dev/blog/go1.13-errors", "https://pkg.go.dev/errors#Is"]
+hints = [
+  'A sentinel is a package variable that callers can compare with: `var ErrNotFound = errors.New("not found")`.',
+  '`fmt.Errorf("user %d: %w", id, ErrNotFound)` adds context AND keeps the original inside. With %v the original would be lost.',
+  'StatusFor: never compare with `==`, because the error may be wrapped. Use `errors.Is(err, ErrNotFound)`.',
+]
+
+[[exercise]]
+id = "custom_errors"
+dir = "03_custom_errors"
+title = "Errors that carry data"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["custom_errors.go"]
+concepts = ["custom error types", "errors.As", "errors.Join"]
+docs = ["https://pkg.go.dev/errors#As", "https://pkg.go.dev/errors#Join"]
+hints = [
+  'Every type with a method `Error() string` is an error.',
+  'Validate: collect problems in a slice `var errs []error`, append `&FieldError{...}` for each, and `return errors.Join(errs...)`. Join returns nil for an empty list.',
+  '`var fe *FieldError; if errors.As(err, &fe) { ... }` searches the wrapped errors for one of that type and fills fe.',
+]
+
+[[exercise]]
+id = "panics"
+dir = "04_panics"
+title = "When all else fails"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["panics.go"]
+concepts = ["panic", "recover", "defer", "named results"]
+docs = ["https://go.dev/blog/defer-panic-and-recover"]
+hints = [
+  'recover() only works inside a deferred function: `defer func() { if r := recover(); r != nil { ... } }()`.',
+  'To change what Safely returns after a panic, name its result, `func Safely(f func()) (err error)`, and assign to err in the deferred function.',
+  'If the panic value is itself an error, wrap it with %w so callers can still use errors.Is: `if e, ok := r.(error); ok { ... }`.',
+]
+
+[[exercise]]
+id = "cleanup"
+dir = "05_cleanup"
+title = "Bug hunt: swallowed errors"
+kind = "debug"
+mode = "test"
+level = 3
+edit = ["cleanup.go"]
+concepts = ["shadowed err", "error from Close", "defer with named results"]
+docs = ["https://pkg.go.dev/errors#Join", "https://go.dev/doc/effective_go#defer"]
+hints = [
+  'There are three bugs. In the first, `:=` inside a block creates a second err that nobody returns.',
+  'A failing Close after writing may mean that data never reached the disk. A bare `defer w.Close()` throws that error away.',
+  'Name the result `(err error)` and use `defer func() { err = errors.Join(err, w.Close()) }()`. That reports Close errors and still keeps an earlier one.',
+]
+
+[[exercise]]
+id = "atm"
+dir = "06_atm"
+title = "Checkpoint: the cash machine"
+kind = "project"
+mode = "test"
+level = 3
+edit = ["atm.go"]
+concepts = ["error design", "state", "guard clauses"]
+docs = ["https://go.dev/blog/errors-are-values"]
+hints = [
+  '''Check what can go wrong first and return early. The happy path comes last and isn't indented.''',
+  'Order for Withdraw: is the card blocked, is the PIN right, is there enough money. A correct PIN resets the counter of wrong tries.',
+  '`return &FundsError{Need: amount, Have: a.balance}` lets the test read the numbers back with errors.As.',
+]

@@ -1,0 +1,159 @@
+id = "12_concurrency"
+title = "Concurrency"
+part = "Advanced Go"
+summary = 'Goroutines and channels are what Go is famous for. Learn to start them, coordinate them, and above all to stop them.'
+
+[[exercise]]
+id = "goroutines"
+dir = "01_goroutines"
+title = "Many hands"
+kind = "complete"
+mode = "test"
+level = 2
+race = true
+edit = ["goroutines.go"]
+concepts = ["goroutines", "sync.WaitGroup", "waiting for results"]
+docs = ["https://go.dev/tour/concurrency/1", "https://pkg.go.dev/sync#WaitGroup"]
+hints = [
+  '`go f()` starts f and moves on at once. Nobody waits for it unless you say so.',
+  '`var wg sync.WaitGroup`, then `wg.Go(func() { ... })` for each job and `wg.Wait()` at the end.',
+  'Every goroutine may write to its own element, `out[i] = f(in[i])`, without a lock. Create out with its full length first: `make([]int, len(in))`.',
+]
+
+[[exercise]]
+id = "channels"
+dir = "02_channels"
+title = "Passing notes"
+kind = "complete"
+mode = "test"
+level = 2
+race = true
+edit = ["channels.go"]
+concepts = ["channels", "close", "range over channel", "direction"]
+docs = ["https://go.dev/tour/concurrency/2", "https://go.dev/tour/concurrency/4"]
+hints = [
+  '`ch <- v` sends and waits until somebody receives with `<-ch`. That is why the sender must run in its own goroutine.',
+  'The sender closes the channel when it is done. Without close, `for v := range ch` waits forever.',
+  'Generate: `ch := make(chan int); go func() { defer close(ch); for i := range n { ch <- i } }(); return ch`.',
+]
+
+[[exercise]]
+id = "deadlock"
+dir = "03_deadlock"
+title = "Bug hunt: everybody waits"
+kind = "debug"
+mode = "test"
+level = 3
+race = true
+edit = ["deadlock.go"]
+concepts = ["deadlock", "buffered channels", "who closes"]
+docs = ["https://go.dev/ref/spec#Send_statements", "https://go.dev/doc/effective_go#channels"]
+hints = [
+  '''A send on an unbuffered channel blocks until someone receives. In FirstError the function doesn't start receiving before all sends are through.''',
+  'FirstError: put the sending in goroutines, and give the channel a buffer of len(jobs), so that nobody gets stuck when we return early.',
+  'Merge: who closes out? It must happen after ALL senders are done: `go func() { wg.Wait(); close(out) }()`.',
+]
+
+[[exercise]]
+id = "select1"
+dir = "04_select1"
+title = "Whoever comes first"
+kind = "complete"
+mode = "test"
+level = 3
+race = true
+edit = ["select1.go"]
+concepts = ["select", "timeouts", "non-blocking operations"]
+docs = ["https://go.dev/tour/concurrency/5", "https://go.dev/tour/concurrency/6"]
+hints = [
+  'select waits for several channel operations and does the first one that is ready.',
+  '`case <-time.After(d):` turns into a timeout. A `default:` case makes the select not wait at all.',
+  'Fastest: every server gets its own goroutine and sends to ONE channel, buffered with len(servers), so that the slow ones can still finish and disappear.',
+]
+
+[[exercise]]
+id = "mutex1"
+dir = "05_mutex1"
+title = "Bug hunt: lost votes"
+kind = "debug"
+mode = "test"
+level = 3
+race = true
+edit = ["mutex1.go"]
+concepts = ["data races", "sync.Mutex", "sync/atomic", "race detector"]
+docs = ["https://go.dev/doc/articles/race_detector", "https://go.dev/tour/concurrency/9"]
+hints = [
+  '`count++` is really three steps: read, add, write. Two goroutines can read the same old value, and one vote is lost.',
+  'Put a `mu sync.Mutex` next to the data it protects, and in every method that touches the data: `mu.Lock()` and `defer mu.Unlock()`. That includes methods that only read!',
+  'Results must not hand out the internal map: the caller would read it without the lock. Return a copy: maps.Clone.',
+]
+
+[[exercise]]
+id = "context1"
+dir = "06_context1"
+title = "Knowing when to stop"
+kind = "complete"
+mode = "test"
+level = 3
+race = true
+edit = ["context1.go"]
+concepts = ["context", "cancellation", "deadlines", "goroutine leaks"]
+docs = ["https://go.dev/blog/context", "https://pkg.go.dev/context"]
+hints = [
+  '''A context carries a "stop" signal: the channel `ctx.Done()` is closed when it's time to stop, and `ctx.Err()` says why.''',
+  'Sleep: a select between `time.After(d)` and `ctx.Done()`. In the second case return ctx.Err().',
+  'Ticker: every SEND must also be in a select with ctx.Done(). Otherwise the goroutine is stuck when nobody receives any more.',
+  'WithBudget: `ctx, cancel := context.WithTimeout(ctx, d)`, `defer cancel()`, then `return f(ctx)`.',
+]
+
+[[exercise]]
+id = "worker_pool"
+dir = "07_worker_pool"
+title = "Many jobs, few workers"
+kind = "complete"
+mode = "test"
+level = 3
+race = true
+edit = ["worker_pool.go"]
+concepts = ["worker pool", "bounded concurrency", "fan-out and fan-in"]
+docs = ["https://go.dev/blog/pipelines"]
+hints = [
+  'Starting a million goroutines is possible, a million database connections are not. Start exactly `workers` goroutines, all reading from the same jobs channel.',
+  'Send the INDEX of each job over the channel. Then a worker can write to `out[i]` and the order is right automatically.',
+  'Order of events: start the workers, send all indexes, close(jobs) so their loops end, wg.Wait().',
+]
+
+[[exercise]]
+id = "once_cache"
+dir = "08_once_cache"
+title = "Compute once, share with all"
+kind = "complete"
+mode = "test"
+level = 4
+race = true
+edit = ["once_cache.go"]
+concepts = ["sync.Once", "sync.OnceValue", "per-key locking", "duplicate suppression"]
+docs = ["https://pkg.go.dev/sync#OnceValue", "https://pkg.go.dev/sync#Once"]
+hints = [
+  'First idea: hold one mutex during load. It is correct, but loading "a" then blocks everyone who wants "b", and one test notices that.',
+  'Hold the mutex only while looking up an entry in the map. The entry itself knows how to load its value exactly once.',
+  '`sync.OnceValue(f)` returns a function that runs f on the first call; everybody else waits and gets the same result. So make the map `map[string]func() string`.',
+]
+
+[[exercise]]
+id = "pubsub"
+dir = "09_pubsub"
+title = "Checkpoint: a message hub"
+kind = "project"
+mode = "test"
+level = 4
+race = true
+edit = ["pubsub.go"]
+concepts = ["fan-out", "channel ownership", "unsubscribe", "slow consumers"]
+docs = ["https://go.dev/blog/codelab-share"]
+hints = [
+  'State: a mutex and a `map[chan string]struct{}` of subscribers. Subscribe creates a buffered channel, stores it and returns it with a cancel function.',
+  'Publish holds the lock and does a non-blocking send to each subscriber: select with default. That way a slow one misses messages instead of stopping everybody.',
+  'Cancel deletes the channel from the map and closes it, under the same lock. Because Publish also needs the lock, it can never send on a closed channel.',
+  'Cancelling twice must be fine: only close if the channel is still in the map. The same check covers cancelling after Close.',
+]

@@ -1,0 +1,117 @@
+id = "04_collections"
+title = "Collections & text"
+part = "Foundations"
+summary = 'Slices, maps and strings carry nearly all data in real Go programs. Knowing how slices share memory saves you hours of debugging later.'
+
+[[exercise]]
+id = "slices1"
+dir = "01_slices1"
+title = "Growing lists"
+kind = "complete"
+mode = "test"
+level = 1
+edit = ["slices1.go"]
+concepts = ["slices", "append", "slicing", "len"]
+docs = ["https://go.dev/tour/moretypes/7", "https://go.dev/blog/slices-intro"]
+hints = [
+  '`append` returns the new slice, so keep the result: `out = append(out, n)`.',
+  '`s[a:b]` is the part from index a up to but not including b. `s[a:]` runs to the end, `s[:b]` starts at 0. The last index is `len(s)-1`.',
+  'LastN: when n is larger than the length, `s[len(s)-n:]` would crash. Clamp it first: `n = min(n, len(s))`.',
+]
+
+[[exercise]]
+id = "arrays"
+dir = "02_arrays"
+title = "Quiz: copy or share?"
+kind = "predict"
+mode = "test"
+level = 2
+edit = ["arrays.go"]
+concepts = ["arrays vs slices", "copying", "shared memory"]
+docs = ["https://go.dev/blog/slices-intro"]
+hints = [
+  'Assigning an ARRAY (`[3]int`, fixed size) copies all elements. Assigning a SLICE (`[]int`) copies only a small header that points at the same elements.',
+  '`for _, v := range s` gives you a copy of each element. Changing v never changes s.',
+  '`s[:2]` still points into s. Appending to it when there is spare capacity overwrites the next element of s!',
+]
+
+[[exercise]]
+id = "aliasing"
+dir = "03_aliasing"
+title = "Bug hunt: the haunted playlist"
+kind = "debug"
+mode = "test"
+level = 3
+edit = ["aliasing.go"]
+concepts = ["slice aliasing", "slices.Clone", "defensive copies"]
+docs = ["https://pkg.go.dev/slices#Clone", "https://go.dev/ref/spec#Appending_and_copying_slices"]
+hints = [
+  'You saw it in the quiz: two slices can share the same elements. Who else can see the slice that Shuffled changes?',
+  '`slices.Clone(s)` makes an independent copy.',
+  'Extend: base may have spare capacity, so two appends to it write to the same place. Clone base before appending.',
+]
+
+[[exercise]]
+id = "maps1"
+dir = "04_maps1"
+title = "The gopher phone book"
+kind = "complete"
+mode = "test"
+level = 1
+edit = ["maps1.go"]
+concepts = ["maps", "comma ok", "delete", "make"]
+docs = ["https://go.dev/tour/moretypes/19", "https://go.dev/blog/maps"]
+hints = [
+  '''A missing key gives the zero value, so you can't tell "not there" from "empty". `value, ok := m[key]` can.''',
+  'WordCount: a map must be created before you write to it: `counts := map[string]int{}`. Then `counts[w]++` just works, because missing keys start at 0.',
+  '''Move: read the old entry with comma-ok, return false if it isn't there, store it under the new key, then `delete(m, from)`.''',
+]
+
+[[exercise]]
+id = "runes"
+dir = "05_runes"
+title = "Text is trickier than it looks"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["runes.go"]
+concepts = ["strings", "bytes", "runes", "UTF-8"]
+docs = ["https://go.dev/blog/strings", "https://pkg.go.dev/unicode/utf8"]
+hints = [
+  '`len("é")` is 2: it counts bytes. Characters are called runes, and `[]rune(s)` turns a string into a slice of them.',
+  'Reverse: convert to `[]rune`, swap from both ends like in the playlist exercise, convert back with `string(runes)`.',
+  'Initials: `strings.Fields(name)` splits at spaces. For each word take `[]rune(word)[0]`, and `unicode.ToUpper` makes it a capital.',
+]
+
+[[exercise]]
+id = "sorting"
+dir = "06_sorting"
+title = "Leaderboard"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["sorting.go"]
+concepts = ["slices.Sort", "slices.SortFunc", "cmp.Compare", "sorted map keys"]
+docs = ["https://pkg.go.dev/slices#SortFunc", "https://pkg.go.dev/cmp"]
+hints = [
+  '`slices.SortFunc(players, func(a, b Player) int { ... })`: return a negative number if a comes first, positive if b does. `cmp.Compare(a.X, b.X)` does exactly that.',
+  'For highest-first, swap the arguments: `cmp.Compare(b.Score, a.Score)`.',
+  '''Tie-breaks: `cmp.Or(first, second)` returns the first result that isn't zero. For the map: `slices.Sorted(maps.Keys(m))`.''',
+]
+
+[[exercise]]
+id = "anagrams"
+dir = "07_anagrams"
+title = "Checkpoint: anagram detective"
+kind = "project"
+mode = "test"
+level = 3
+edit = ["anagrams.go"]
+concepts = ["maps of slices", "choosing a key", "sorting"]
+docs = ["https://pkg.go.dev/slices", "https://pkg.go.dev/strings"]
+hints = [
+  'Two words are anagrams when they have the same letters. What could you turn a word into so that all its anagrams turn into the same thing?',
+  'Sort the letters: "listen" and "silent" both become "eilnst". Use that as the key of a `map[string][]string`.',
+  '`groups[key] = append(groups[key], word)` works even for a new key, because append accepts a nil slice.',
+  'Finally collect the groups with more than one word, sort each group, and sort the groups by their first word with slices.SortFunc.',
+]

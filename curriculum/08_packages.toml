@@ -1,0 +1,52 @@
+id = "08_packages"
+title = "Packages & modules"
+part = "Core Go"
+summary = 'Split code into packages, decide what the outside world may see, and learn how Go finds code written by others.'
+
+[[exercise]]
+id = "exported"
+dir = "01_exported"
+title = "Capital letters matter"
+kind = "fix"
+mode = "test"
+level = 1
+edit = ["coffee/coffee.go", "exported.go"]
+concepts = ["packages", "imports", "exported names"]
+docs = ["https://go.dev/doc/effective_go#names", "https://go.dev/ref/spec#Exported_identifiers"]
+hints = [
+  'This exercise has two packages: `exported` and, in its own folder, `coffee`. An import path is the module name from go.mod plus the folder.',
+  'Only names starting with a capital letter can be used from another package. That goes for functions, types, fields and methods.',
+  'In coffee.go rename `brew` to `Brew` and the field `strong` to `Strong`. In exported.go use them with the package name in front: `coffee.Brew(...)`.',
+]
+
+[[exercise]]
+id = "import_cycle"
+dir = "02_import_cycle"
+title = "Bug hunt: the snake that bites itself"
+kind = "debug"
+mode = "test"
+level = 2
+edit = ["user/user.go", "order/order.go"]
+concepts = ["import cycles", "dependency direction", "shared types"]
+docs = ["https://go.dev/ref/spec#Import_declarations"]
+hints = [
+  'user imports order and order imports user. Go forbids such circles.',
+  'Ask what each package really needs. Does order need the whole user package, or just a name?',
+  '''The simplest cure: let order.New take the customer's name as a string, and drop the import. In real projects the other cures are an interface on the using side, or a third package for shared types.''',
+]
+
+[[exercise]]
+id = "modules_quiz"
+dir = "03_modules_quiz"
+title = "Quiz: modules and versions"
+kind = "predict"
+mode = "test"
+level = 2
+edit = ["modules_quiz.go"]
+concepts = ["go.mod", "semantic versions", "go get", "internal packages"]
+docs = ["https://go.dev/doc/modules/managing-dependencies", "https://go.dev/ref/mod"]
+hints = [
+  'Versions read MAJOR.MINOR.PATCH: a breaking change raises the first number, a new feature the second, a bug fix the third.',
+  'From version 2 on, the major version is part of the import path: `github.com/go-chi/chi/v5`. That way two major versions can live side by side.',
+  '`go mod tidy` syncs go.mod with your imports. Code in a folder called `internal` can only be imported from within the parent of that folder. go.sum holds checksums and belongs into git.',
+]
