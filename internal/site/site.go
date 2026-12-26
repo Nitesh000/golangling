@@ -36,7 +36,7 @@ type page struct {
 	Repo        string
 	Logo        string
 	Parts       []part
-	Total       int
+	Total, Left int
 	Chapters    int
 	Chapter     *chapter
 	Prev, Next  *chapter
@@ -76,7 +76,7 @@ var questions = []question{
 // Build writes the site to dir. base is its public address.
 func Build(c *course.Course, dir, base string) error {
 	base = strings.TrimRight(base, "/")
-	tmpl, err := template.ParseFS(templates, "templates/*.html")
+	tmpl, err := template.New("").Funcs(template.FuncMap{"short": short}).ParseFS(templates, "templates/*.html")
 	if err != nil {
 		return err
 	}
@@ -102,7 +102,7 @@ func Build(c *course.Course, dir, base string) error {
 		p.Chapters = append(p.Chapters, cc)
 	}
 
-	common := page{Base: base, Repo: Repo, Logo: ui.Logo, Parts: parts, Total: len(c.All), Chapters: len(all), Questions: questions}
+	common := page{Base: base, Repo: Repo, Logo: ui.Logo, Parts: parts, Total: len(c.All), Left: len(c.All) - 1, Chapters: len(all), Questions: questions}
 	urls := []string{base + "/"}
 
 	index := common
@@ -169,6 +169,12 @@ func Build(c *course.Course, dir, base string) error {
 	return nil
 }
 
+// short turns a link into something readable: "pkg.go.dev/sync#WaitGroup".
+func short(url string) string {
+	url = strings.TrimPrefix(strings.TrimPrefix(url, "https://"), "www.")
+	return strings.TrimSuffix(url, "/")
+}
+
 func slug(id string) string {
 	_, name, _ := strings.Cut(id, "_")
 	return "go-" + strings.ReplaceAll(name, "_", "-")
@@ -205,7 +211,8 @@ func introduction(c *course.Course, e *course.Exercise) (template.HTML, error) {
 	doc := new(comment.Parser).Parse(head)
 	pr := &comment.Printer{HeadingLevel: 4}
 	// The printer escapes the text; the exercises are our own anyway.
-	return template.HTML(inlineCode(string(pr.HTML(doc)))), nil
+	html := inlineCode(string(pr.HTML(doc)))
+	return template.HTML(strings.Replace(html, "YOUR TASK:", "<strong>Your task:</strong>", 1)), nil
 }
 
 var (
@@ -249,7 +256,7 @@ func courseData(p page) (template.JS, error) {
 			"inLanguage": "en", "isAccessibleForFree": true, "educationalLevel": "Beginner to advanced",
 			"provider":          object{"@type": "Organization", "name": "Golangling", "url": p.Base + "/", "sameAs": p.Repo},
 			"offers":            object{"@type": "Offer", "price": 0, "priceCurrency": "USD", "category": "Free"},
-			"hasCourseInstance": object{"@type": "CourseInstance", "courseMode": "Online", "courseWorkload": "PT40H"},
+			"hasCourseInstance": object{"@type": "CourseInstance", "courseMode": "Online", "courseWorkload": "PT60H"},
 			"syllabusSections":  sections,
 		},
 		{"@type": "SoftwareSourceCode", "name": "golangling", "codeRepository": p.Repo, "programmingLanguage": "Go"},

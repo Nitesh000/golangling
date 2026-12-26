@@ -4,13 +4,14 @@
 <h1>{{.Chapter.Title}} exercises in Go</h1>
 <p class="lead">{{.Chapter.Summary}}</p></div></header>
 <main id="main" class="chapter">
+<nav class="toc" aria-label="Exercises in this chapter"><ol>{{range .Chapter.Exercises}}<li><a href="#{{.ID}}">{{.Title}}</a><span>{{.Kind}}</span></li>{{end}}</ol></nav>
 {{range .Chapter.Exercises}}<article id="{{.ID}}">
   <h2>{{.Title}}</h2>
   <p class="meta"><span>{{.Kind}}</span><span aria-label="Difficulty {{.Level}} of 5">{{.Stars}}</span></p>
   <p class="concepts">{{range $i, $c := .Concepts}}{{if $i}} · {{end}}{{$c}}{{end}}</p>
   <div class="intro">{{.Intro}}</div>
   <p class="run"><code>go run . check {{.ID}}</code></p>
-  {{if .Docs}}<p class="docs">Background: {{range $i, $d := .Docs}}{{if $i}}, {{end}}<a href="{{$d}}">{{$d}}</a>{{end}}</p>{{end}}
+  {{if .Docs}}<p class="docs">Background: {{range $i, $d := .Docs}}{{if $i}}, {{end}}<a href="{{$d}}">{{short $d}}</a>{{end}}</p>{{end}}
 </article>
 {{end}}
 <aside class="cta"><h2>Do these exercises yourself</h2>

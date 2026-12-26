@@ -1,14 +1,37 @@
 {{template "head" .}}
 <header class="sky">
 {{template "nav" .}}
-<div class="hero">
+<div class="hero split">
+<div>
   <pre class="logo" role="img" aria-label="Golangling, with a small gopher made of text">{{.Logo}}</pre>
   <h1>Learn Go by fixing small programs</h1>
   <p class="lead">{{.Total}} broken or half-finished programs, from your first <code>Println</code> to a replicated database. Repair them in your own editor. Every save is checked, and every error is explained.</p>
+  <p class="go"><a class="button" href="#start">Get started</a><a href="#course">See all {{.Chapters}} chapters</a></p>
   <pre class="cmd"><code>git clone {{.Repo}}
 cd golangling
 go run .</code></pre>
   <p class="note">You need <a href="https://go.dev/dl/">Go</a> and Git. Nothing else.</p>
+</div>
+<div class="try">
+  <input type="checkbox" id="fix">
+  <div class="editor">
+    <p class="tab">hello.go</p>
+    <pre><code><i>1</i>package main
+<i>2</i>
+<i>3</i>import "fmt"
+<i>4</i>
+<i>5</i>func main() {
+<i>6</i>    fmt.Println(<b class="str">"Hello, Gopher!</b><b class="new">"</b>)
+<i>7</i>}</code></pre>
+  </div>
+  <div class="result bad"><p><strong>✗ Doesn't build yet: 1 problem to fix</strong></p>
+    <p>hello.go:6: newline in string</p>
+    <p class="why">A string was opened with a quote but never closed on the same line.<br>→ Add the closing ".</p></div>
+  <div class="result good"><p><strong>✓ Solved!</strong></p>
+    <p>Hello, Gopher!</p>
+    <p class="why">One down, {{.Left}} to go.</p></div>
+  <label for="fix"><span class="do">Fix it and save</span><span class="undo">Break it again</span></label>
+</div>
 </div>
 </header>
 <main id="main">
