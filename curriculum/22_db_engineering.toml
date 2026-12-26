@@ -1,0 +1,156 @@
+id = "22_db_engineering"
+title = "Database engineering"
+part = "Deep Go"
+summary = 'Indexes, isolation, locking, pools and replicas. Knowing SQL makes a program work, knowing this makes it work with a million rows and a thousand users.'
+
+[[exercise]]
+id = "db_indexes"
+dir = "01_db_indexes"
+title = "Read the query plan"
+kind = "optimize"
+mode = "test"
+level = 3
+edit = ["db_indexes.go"]
+concepts = ["indexes", "EXPLAIN QUERY PLAN", "covering indexes", "sargable conditions"]
+docs = ["https://use-the-index-luke.com", "https://www.sqlite.org/eqp.html"]
+hints = [
+  'SCAN reads the whole table. SEARCH ... USING INDEX jumps to the right rows. USE TEMP B-TREE FOR ORDER BY means that the result has to be sorted afterwards.',
+  'For "one customer, newest first" an index on (customer_id, created) is found by the first column and is already in the order of the second.',
+  '''A function around a column, like `date(created) = ?`, can't use an index on that column. Ask for a range instead: `created >= ? AND created < date(?, '+1 day')`. With the same day for both placeholders you can write `?1` twice.''',
+  'If an index holds every column that the query needs, the database never visits the table. For the revenue query that is (created, total).',
+]
+
+[[exercise]]
+id = "pool_leak"
+dir = "02_pool_leak"
+title = "Bug hunt: the database that stops answering"
+kind = "debug"
+mode = "test"
+level = 3
+edit = ["pool_leak.go"]
+concepts = ["connection pool", "rows.Close", "SetMaxOpenConns", "DB.Stats"]
+docs = ["https://go.dev/doc/database/manage-connections", "https://pkg.go.dev/database/sql#DBStats"]
+hints = [
+  '''A connection goes back to the pool when its rows are closed. Reading to the end does that. Leaving the function early doesn't.''',
+  '`defer rows.Close()` directly after the error check covers every way out.',
+  'The second bug: while the rows are open, the loop asks for ANOTHER connection. If all connections are busy with such loops, everybody waits for everybody. Fetch everything with one JOIN instead.',
+  'The JOIN: `SELECT b.title, a.name FROM books b JOIN authors a ON a.id = b.author_id ORDER BY b.id`.',
+]
+
+[[exercise]]
+id = "lost_update"
+dir = "03_lost_update"
+title = "Bug hunt: one ticket, two buyers"
+kind = "debug"
+mode = "test"
+level = 3
+race = true
+edit = ["lost_update.go"]
+concepts = ["lost updates", "isolation levels", "atomic UPDATE", "pessimistic locking"]
+docs = ["https://www.postgresql.org/docs/current/transaction-iso.html", "https://pkg.go.dev/database/sql#TxOptions"]
+hints = [
+  '''Two buyers read "1 left" at the same time. Both see that it is enough, and both write 0. A transaction alone doesn't prevent that at the usual level READ COMMITTED.''',
+  'Let the database check and change in ONE statement: `UPDATE events SET left = left - ? WHERE id = ? AND left >= ?`.',
+  '''`RowsAffected()` tells you whether it worked. 0 rows means that there weren't enough tickets.''',
+]
+
+[[exercise]]
+id = "optimistic_lock"
+dir = "04_optimistic_lock"
+title = "Somebody else was faster"
+kind = "complete"
+mode = "test"
+level = 3
+race = true
+edit = ["optimistic_lock.go"]
+concepts = ["optimistic locking", "version columns", "compare-and-swap", "retries"]
+docs = ["https://pkg.go.dev/database/sql#Result"]
+hints = [
+  'Save: `UPDATE pages SET text = ?, version = version + 1 WHERE id = ? AND version = ?`. If no row has changed, somebody else has saved in the meantime: ErrConflict.',
+  'Edit: loop. Load the page, call change on its text, Save. On ErrConflict start again with a FRESH page. Every other result ends the loop.',
+  'Check ctx.Err() in the loop, or it might never end.',
+]
+
+[[exercise]]
+id = "pgx1"
+dir = "05_pgx1"
+title = "pgx: Postgres without a detour"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["pgx1.go"]
+concepts = ["jackc/pgx", "CollectRows", "RowToStructByName", "pgconn.PgError"]
+docs = ["https://pkg.go.dev/github.com/jackc/pgx/v5", "https://www.postgresql.org/docs/current/errcodes-appendix.html"]
+hints = [
+  'Postgres placeholders are $1, $2, and so on. `rows, err := db.Query(ctx, sql, args...)`, then `pgx.CollectRows(rows, pgx.RowToStructByName[User])` does the whole loop, including Close and Err.',
+  'The names of the columns belong to the struct: a field Name fits the column name, other names need a tag `db:"created_at"`.',
+  'Add: `INSERT INTO users (name, email) VALUES ($1, $2) RETURNING id` with QueryRow and Scan. Postgres has no LastInsertId.',
+  '`var pgErr *pgconn.PgError; if errors.As(err, &pgErr) && pgErr.Code == "23505"` recognises a value that must be unique.',
+]
+
+[[exercise]]
+id = "tx_retry"
+dir = "06_tx_retry"
+title = "Deadlock? Try again"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["tx_retry.go"]
+concepts = ["deadlocks", "serialization failures", "retrying transactions", "pgconn.PgError"]
+docs = ["https://www.postgresql.org/docs/current/mvcc-serialization-failure-handling.html", "https://pkg.go.dev/github.com/jackc/pgx/v5/pgconn#PgError"]
+hints = [
+  'One attempt is its own function: begin, `defer tx.Rollback(ctx)`, call fn, commit. A rollback after a successful commit does nothing, so the defer is always safe.',
+  'Errors arrive from fn AND from Commit. A serializable transaction often fails only in Commit.',
+  '`errors.As(err, &pgErr)` finds the PgError even if somebody has wrapped it. Retry on the codes 40001 and 40P01 only.',
+]
+
+[[exercise]]
+id = "sqlc1"
+dir = "07_sqlc1"
+title = "sqlc: let SQL write your Go"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["sqlc1.go"]
+concepts = ["sqlc", "generated code", "WithTx", "services on top of queries"]
+docs = ["https://docs.sqlc.dev", "https://docs.sqlc.dev/en/stable/howto/transactions.html"]
+hints = [
+  'Queries is generated, so never edit it. Your code calls its methods: `s.q.GetAccount(ctx, id)`.',
+  'For a transaction: `tx, err := s.db.BeginTx(ctx, nil)`, `defer tx.Rollback()`, and then `q := s.q.WithTx(tx)`. Everything you call on q belongs to the transaction.',
+  '''AddBalance returns the number of changed rows, because its comment in query.sql says :execrows. 0 means that the account doesn't exist, or that it hasn't enough money.''',
+]
+
+[[exercise]]
+id = "golang_migrate"
+dir = "08_golang_migrate"
+title = "golang-migrate: up, down, done"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["golang_migrate.go", "migrations/000002_email.up.sql", "migrations/000002_email.down.sql"]
+concepts = ["golang-migrate", "up and down migrations", "embed", "expand and contract"]
+docs = ["https://pkg.go.dev/github.com/golang-migrate/migrate/v4", "https://github.com/golang-migrate/migrate/blob/master/MIGRATIONS.md"]
+hints = [
+  'The source comes from the embedded files: `src, err := iofs.New(files, "migrations")`. The database driver is `sqlite.WithInstance(db, &sqlite.Config{})`.',
+  'Both together: `m, err := migrate.NewWithInstance("iofs", src, "sqlite", drv)`.',
+  '''`m.Up()` returns migrate.ErrNoChange if there is nothing to do. That happens on nearly every start, and it isn't an error for you.''',
+  'Undo goes one step back: `m.Steps(-1)`. For the new column, up is `ALTER TABLE users ADD COLUMN email TEXT;` and down is `ALTER TABLE users DROP COLUMN email;`.',
+]
+
+[[exercise]]
+id = "read_replicas"
+dir = "09_read_replicas"
+title = "Checkpoint: one writes, many read"
+kind = "project"
+mode = "test"
+level = 4
+race = true
+edit = ["read_replicas.go"]
+concepts = ["replication", "read/write splitting", "replication lag", "reading your own writes", "consistency"]
+docs = ["https://www.postgresql.org/docs/current/warm-standby.html", "https://jepsen.io/consistency/models"]
+hints = [
+  '''For the turn use an atomic counter: `next.Add(1) % len(replicas)`. Start there, and go on to the next one while replicas aren't healthy.''',
+  'Remember per user when they last wrote: `lastWrite map[string]time.Time`, protected by a mutex.',
+  '''Reader: if the user's last write is less than Lag ago, return the primary. Otherwise look for a healthy replica, and if there is none, take the primary too.''',
+  'The map must not grow for ever. When you find an entry older than Lag, delete it. Entries of users who never come back can be removed in Writer, for example.',
+]

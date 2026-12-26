@@ -164,3 +164,43 @@ hints = [
   'Debouncing: remember the names in a map and call `timer.Reset(quiet)` on each event. When the timer fires, nothing has happened for a while: report the names and `clear` the map.',
   '''Start with a timer that isn't running: `timer := time.NewTimer(quiet)` followed by `timer.Stop()`. Sort the names with `slices.Sorted(maps.Keys(changed))`.''',
 ]
+
+[[exercise]]
+id = "mocks1"
+dir = "09_mocks1"
+title = "testify/mock: did you really call?"
+kind = "write-tests"
+mode = "mutate"
+level = 3
+edit = ["mocks1_test.go"]
+concepts = ["testify/mock", "expectations", "mocks vs fakes"]
+docs = ["https://pkg.go.dev/github.com/stretchr/testify/mock"]
+hints = [
+  'Tell the mock what you expect: `m.On("Send", "ada@example.com", "Welcome, Ada!").Return(nil)`. Calls with other arguments fail the test.',
+  '`m.AssertExpectations(t)` at the end fails if an expected call never came. `.Once()` limits how often it may come.',
+  'You need three tests: the normal case, a mailer that returns an error (Signup must return it, compare with `assert.ErrorIs`), and an empty address, after which `m.AssertNotCalled(t, "Send", mock.Anything, mock.Anything)`.',
+]
+
+[[exercise.mutant]]
+desc = "the mail goes to the wrong address"
+file = "mocks1.go"
+old = "s.mail.Send(email,"
+new = "s.mail.Send(\"admin@example.com\","
+
+[[exercise.mutant]]
+desc = "errors of the mailer are swallowed"
+file = "mocks1.go"
+old = "return fmt.Errorf(\"welcome mail: %w\", err)"
+new = "fmt.Sprint(err)\n\t\treturn nil"
+
+[[exercise.mutant]]
+desc = "an empty address still gets a mail"
+file = "mocks1.go"
+old = "if email == \"\" {"
+new = "if email == \"nobody\" {"
+
+[[exercise.mutant]]
+desc = "the greeting forgets the name"
+file = "mocks1.go"
+old = "\"Welcome, \"+name+\"!\""
+new = "\"Welcome!\""

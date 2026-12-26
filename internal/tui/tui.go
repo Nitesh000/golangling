@@ -169,11 +169,11 @@ func (m *model) check() tea.Cmd {
 	return tea.Batch(cmd, spin())
 }
 
-// fingerprint changes when any Go file in dir is saved.
+// fingerprint changes when any file in dir is saved.
 func fingerprint(dir string) string {
 	var b strings.Builder
 	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || filepath.Ext(p) != ".go" {
+		if err != nil || d.IsDir() || strings.HasPrefix(d.Name(), ".") || strings.HasSuffix(p, "~") {
 			return nil
 		}
 		if info, err := d.Info(); err == nil {

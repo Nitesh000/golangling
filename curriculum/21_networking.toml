@@ -1,0 +1,192 @@
+id = "21_networking"
+title = "Networking"
+part = "Deep Go"
+summary = 'What happens below net/http: TCP, UDP, DNS, TLS, sockets and timeouts. This is where most strange production problems come from.'
+
+[[exercise]]
+id = "net_quiz"
+dir = "01_net_quiz"
+title = "Quiz: what's on the wire?"
+kind = "predict"
+mode = "test"
+level = 2
+edit = ["net_quiz.go"]
+concepts = ["TCP and UDP", "HTTP/1.1 to HTTP/3", "file descriptors", "epoll and kqueue"]
+docs = ["https://hpbn.co", "https://pkg.go.dev/net", "https://go.dev/blog/http2"]
+hints = [
+  '''TCP is a stream of bytes. It guarantees their order, but it doesn't know where one Write ended and the next began.''',
+  'HTTP/1.1 needs one connection per request at a time. HTTP/2 sends many requests through one TCP connection. HTTP/3 replaces TCP by QUIC, which is built on UDP.',
+  'For the operating system an open socket is a file. The number that stands for it is a file descriptor, and there is a limit per process (`ulimit -n`). On Linux epoll tells a program which of its sockets are ready, on macOS and BSD kqueue does.',
+]
+
+[[exercise]]
+id = "tcp1"
+dir = "02_tcp1"
+title = "Your first TCP server"
+kind = "complete"
+mode = "test"
+level = 3
+race = true
+edit = ["tcp1.go"]
+concepts = ["net.Listener", "net.Conn", "a goroutine per connection", "net.ErrClosed"]
+docs = ["https://pkg.go.dev/net#Listener", "https://pkg.go.dev/net#example-Listener"]
+hints = [
+  '`for { conn, err := ln.Accept(); ... }`. When somebody closes the listener, Accept returns an error for which `errors.Is(err, net.ErrClosed)` is true. That is a normal end.',
+  'Start `go serve(conn)` for each connection, or the second guest waits until the first one leaves.',
+  'In serve: `defer conn.Close()`, then a bufio.Scanner on conn and `fmt.Fprintln(conn, handle(sc.Text()))` for each line.',
+]
+
+[[exercise]]
+id = "tcp_framing"
+dir = "03_tcp_framing"
+title = "Bug hunt: half a message"
+kind = "debug"
+mode = "test"
+level = 3
+edit = ["tcp_framing.go"]
+concepts = ["message framing", "io.ReadFull", "length prefixes", "limits"]
+docs = ["https://pkg.go.dev/io#ReadFull", "https://pkg.go.dev/encoding/binary"]
+hints = [
+  '''conn.Read returns as soon as there is SOMETHING, not when your buffer is full. On your own computer it nearly always works, over a real network it doesn't.''',
+  '`io.ReadFull(r, buf)` reads until the buffer is full, or returns an error.',
+  'The length comes from a stranger. 4 bytes can say "4 gigabytes", and make([]byte, n) believes it. Return ErrTooBig if n is greater than MaxSize, before you allocate anything.',
+  'At the clean end of the connection, before the first byte of a message, ReadFull returns io.EOF. In the middle of a message it is io.ErrUnexpectedEOF. After the header an io.EOF is unexpected, too.',
+]
+
+[[exercise]]
+id = "udp1"
+dir = "04_udp1"
+title = "Packets that get lost"
+kind = "complete"
+mode = "test"
+level = 3
+race = true
+edit = ["udp1.go"]
+concepts = ["UDP", "net.PacketConn", "deadlines", "retries", "os.ErrDeadlineExceeded"]
+docs = ["https://pkg.go.dev/net#PacketConn", "https://pkg.go.dev/net#Conn"]
+hints = [
+  '`conn, err := net.Dial("udp", addr)` gives you a Conn that talks to one address. Nothing is sent yet, so this succeeds even if nobody is there.',
+  'Per attempt: `conn.Write([]byte(question))`, `conn.SetReadDeadline(time.Now().Add(wait))`, `n, err := conn.Read(buf)`.',
+  'If `errors.Is(err, os.ErrDeadlineExceeded)`, no answer came: try again. After the last attempt return ErrNoAnswer. Return other errors at once.',
+]
+
+[[exercise]]
+id = "dns1"
+dir = "05_dns1"
+title = "The phone book of the internet"
+kind = "complete"
+mode = "test"
+level = 3
+race = true
+edit = ["dns1.go"]
+concepts = ["DNS", "net.Resolver", "TTL caching", "trying several addresses"]
+docs = ["https://pkg.go.dev/net#Resolver.LookupHost", "https://pkg.go.dev/net#Dialer"]
+hints = [
+  'Lookup: with the lock held, return the cached addresses while `now().Before(entry.expires)`. Otherwise ask, store the answer with `now().Add(ttl)`, and return it.',
+  'Never cache errors here, or one hiccup keeps a service away for the whole TTL.',
+  'Dial: a name can have several addresses, and the first may be down. Loop over them with `d.Connect(ctx, net.JoinHostPort(ip, port))`. JoinHostPort adds the brackets that IPv6 needs.',
+  'Collect the errors and return `errors.Join(errs...)` if no address worked. Check ctx.Err() between attempts.',
+]
+
+[[exercise]]
+id = "net_timeouts"
+dir = "06_net_timeouts"
+title = "Bug hunt: the client who never leaves"
+kind = "debug"
+mode = "test"
+level = 3
+race = true
+edit = ["net_timeouts.go"]
+concepts = ["deadlines", "idle connections", "slowloris", "resource limits"]
+docs = ["https://pkg.go.dev/net#Conn", "https://blog.cloudflare.com/the-complete-guide-to-golang-net-http-timeouts/"]
+hints = [
+  'A deadline is a point in time, not a duration, and it stays set. For an idle timeout set a new one before each message.',
+  '`conn.SetReadDeadline(time.Now().Add(idle))` at the start of each round. A deadline set once at the beginning would throw out busy clients, too.',
+  '''Writing can block as well, if the client doesn't read. `conn.SetWriteDeadline(...)` before the answer solves that. `conn.SetDeadline` sets both.''',
+]
+
+[[exercise]]
+id = "unix_socket"
+dir = "07_unix_socket"
+title = "Talk to a daemon"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["unix_socket.go"]
+concepts = ["Unix sockets", "http.Transport.DialContext", "file permissions"]
+docs = ["https://pkg.go.dev/net#Dialer.DialContext", "https://pkg.go.dev/net/http#Transport"]
+hints = [
+  'Listen: `net.Listen("unix", path)`. The socket is a file, and a crashed program leaves it behind, so remove an old one first and ignore fs.ErrNotExist.',
+  '`os.Chmod(path, 0o600)` afterwards makes sure that only your own user can connect.',
+  'Client: an http.Client whose Transport has a DialContext that ignores the address it is given: `var d net.Dialer; return d.DialContext(ctx, "unix", path)`.',
+]
+
+[[exercise]]
+id = "tls1"
+dir = "08_tls1"
+title = "Show me your certificate"
+kind = "debug"
+mode = "test"
+level = 4
+edit = ["tls1.go"]
+concepts = ["TLS", "certificate authorities", "mutual TLS", "InsecureSkipVerify"]
+docs = ["https://pkg.go.dev/crypto/tls#Config", "https://pkg.go.dev/crypto/x509#CertPool"]
+hints = [
+  '''InsecureSkipVerify means: encrypt, but don't care who is at the other end. Anybody in between can pretend to be the server. The right way is to trust the CA that signed the certificate: `RootCAs: ca`.''',
+  'In mutual TLS the client shows a certificate as well: `Certificates: []tls.Certificate{cert}`.',
+  'The server has to demand and check it: `ClientAuth: tls.RequireAndVerifyClientCert` and `ClientCAs: ca`.',
+  '`MinVersion: tls.VersionTLS13` is fine for services that you control at both ends.',
+]
+
+[[exercise]]
+id = "http2_1"
+dir = "09_http2_1"
+title = "Many requests, one connection"
+kind = "complete"
+mode = "test"
+level = 3
+race = true
+edit = ["http2_1.go"]
+concepts = ["HTTP/2", "multiplexing", "http.Protocols", "connection reuse"]
+docs = ["https://pkg.go.dev/net/http#Protocols", "https://pkg.go.dev/net/http#Transport"]
+hints = [
+  '`p := new(http.Protocols)` and then `p.SetHTTP1(true)`, `p.SetUnencryptedHTTP2(true)`. Server and Transport both have a field Protocols.',
+  'The client must allow ONLY unencrypted HTTP/2. If HTTP/1 is allowed too, it is used for http:// addresses.',
+  'A client keeps a connection only if you read the body to the end and close it. That applies to every version of HTTP.',
+]
+
+[[exercise]]
+id = "event_loop"
+dir = "10_event_loop"
+title = "How epoll serves 10,000 clients"
+kind = "complete"
+mode = "test"
+level = 4
+edit = ["event_loop.go"]
+concepts = ["event loop", "readiness", "non-blocking I/O", "EAGAIN", "system calls"]
+docs = ["https://man7.org/linux/man-pages/man7/epoll.7.html", "https://go.dev/src/runtime/netpoll.go"]
+hints = [
+  'Loop: `ready := k.Wait()`. If it returns nothing, no connection is left, and Run is done.',
+  '''For each ready descriptor call `k.Read(fd, buf)` in a loop until it returns ErrAgain. Stop too early and the rest stays there, because the kernel doesn't tell you twice.''',
+  '''Keep what you have read per descriptor in a `map[int][]byte`: a line may arrive in several pieces. Cut off complete lines with `bytes.Cut(pending[fd], []byte("
+"))`.''',
+  'n == 0 without an error means that the client has left: close(fd), forget its data, and go on with the next descriptor.',
+]
+
+[[exercise]]
+id = "conn_pool"
+dir = "11_conn_pool"
+title = "Checkpoint: your own connection pool"
+kind = "project"
+mode = "test"
+level = 4
+race = true
+edit = ["conn_pool.go"]
+concepts = ["connection pooling", "limits", "waiting with a context", "broken connections"]
+docs = ["https://pkg.go.dev/database/sql#DB.SetMaxOpenConns", "https://go.dev/doc/database/manage-connections"]
+hints = [
+  'A buffered channel makes a fine pool: `slots chan struct{}` with capacity max limits the open connections, `idle chan net.Conn` with the same capacity holds the free ones.',
+  'Get: first wait for a slot, in a select with ctx.Done(). Then take an idle connection if there is one (select with default), otherwise dial. If dialling fails, give the slot back!',
+  'Put: a broken connection is closed, a good one goes into idle. Then free the slot with `<-p.slots`. Put it into idle BEFORE you free the slot, so the next one finds it.',
+  'Close: set a flag under a mutex, then close all idle connections. After that Get returns ErrClosed, and Put closes what it gets. Put has to check the flag and fill idle under the same lock.',
+]

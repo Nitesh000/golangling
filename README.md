@@ -103,7 +103,7 @@ Tired of typing `go run .`? Run `go install .` once and use `golangling check` i
 The chapters build on each other, so the best route is from top to bottom. You can jump anywhere if you know the basics.
 
 <!-- course:begin -->
-**138 exercises in 23 chapters.**
+**190 exercises in 29 chapters.**
 
 ### Foundations
 
@@ -143,20 +143,31 @@ The chapters build on each other, so the best route is from top to bottom. You c
 
 | | Chapter | Exercises | You'll meet |
 |--:|---|--:|---|
-| 15 | [Everyday packages](exercises/15_toolbox) | 8 | stretchr/testify, google/go-cmp, google/uuid, shopspring/decimal, samber/lo, golang.org/x/sync/errgroup, golang.org/x/sync/singleflight, fsnotify/fsnotify |
+| 15 | [Everyday packages](exercises/15_toolbox) | 9 | stretchr/testify, google/go-cmp, google/uuid, shopspring/decimal, samber/lo, golang.org/x/sync/errgroup, golang.org/x/sync/singleflight, fsnotify/fsnotify, testify/mock |
 | 16 | [CLIs, config & logging](exercises/16_cli_config) | 5 | spf13/cobra, spf13/viper, go-playground/validator, uber-go/zap, robfig/cron |
 | 17 | [Web frameworks & auth](exercises/17_web_packages) | 6 | go-chi/chi, gin-gonic/gin, golang.org/x/crypto/bcrypt, golang-jwt/jwt, gin middleware, gorilla/websocket |
 | 18 | [Databases & caching](exercises/18_databases) | 7 | database/sql, SQL injection, transactions, jmoiron/sqlx, GORM, redis/go-redis, schema migrations |
 | 19 | [gRPC microservices](exercises/19_grpc) | 3 | google.golang.org/grpc, deadlines, interceptors |
 
+### Deep Go
+
+| | Chapter | Exercises | You'll meet |
+|--:|---|--:|---|
+| 20 | [Tools of the trade](exercises/20_tooling) | 7 | go vet, cross-compilation, build constraints, testable examples, benchmarks, net/http/pprof, semantic versioning |
+| 21 | [Networking](exercises/21_networking) | 11 | TCP and UDP, net.Listener, message framing, UDP, DNS, deadlines, Unix sockets, TLS, HTTP/2, event loop, connection pooling |
+| 22 | [Database engineering](exercises/22_db_engineering) | 9 | indexes, connection pool, lost updates, optimistic locking, jackc/pgx, deadlocks, sqlc, golang-migrate, replication |
+| 23 | [Advanced concurrency](exercises/23_advanced_concurrency) | 9 | sync.RWMutex, deadlocks, goroutine lifecycle, cancellation propagation, pipelines, backpressure, structured concurrency, Go memory model, lock-free programming |
+| 24 | [Inside Go](exercises/24_internals) | 9 | escape analysis, iface and eface, defer order, reflect.Type and reflect.Value, unsafe.String, lexing and parsing, mark and sweep, channel internals, GMP model |
+| 25 | [Performance](exercises/25_performance) | 4 | strings.Builder, memory layout, sync.Pool, lock contention |
+
 ### Industry expert
 
 | | Chapter | Exercises | You'll meet |
 |--:|---|--:|---|
-| 20 | [Design patterns in Go](exercises/20_patterns) | 4 | functional options, repository pattern, decorator pattern, finite state machine |
-| 21 | [Production readiness](exercises/21_production) | 6 | graceful shutdown, exponential backoff, token bucket, circuit breaker, prometheus/client_golang, idempotency keys |
-| 22 | [Performance](exercises/22_performance) | 4 | strings.Builder, memory layout, sync.Pool, lock contention |
-| 23 | [Capstone projects](exercises/23_capstones) | 4 | API design, write-ahead log, worker pool, reverse proxy |
+| 26 | [Design patterns in Go](exercises/26_patterns) | 4 | functional options, repository pattern, decorator pattern, finite state machine |
+| 27 | [Software architecture](exercises/27_architecture) | 6 | SOLID, domain-driven design, event-driven architecture, API versioning, backward compatibility, code review |
+| 28 | [Production readiness](exercises/28_production) | 6 | graceful shutdown, exponential backoff, token bucket, circuit breaker, prometheus/client_golang, idempotency keys |
+| 29 | [Capstone projects](exercises/31_capstones) | 4 | API design, write-ahead log, worker pool, reverse proxy |
 
 <!-- course:end -->
 

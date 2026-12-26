@@ -1,0 +1,104 @@
+id = "27_architecture"
+title = "Software architecture"
+part = "Industry expert"
+summary = 'Boundaries, domain models, events and compatibility. Go prefers small interfaces and simple composition, so here are the big ideas without the big ceremony.'
+
+[[exercise]]
+id = "solid1"
+dir = "01_solid1"
+title = "SOLID, the Go way"
+kind = "refactor"
+mode = "test"
+level = 3
+edit = ["solid1.go"]
+concepts = ["SOLID", "interface segregation", "open/closed", "dependency inversion"]
+docs = ["https://dave.cheney.net/2016/08/20/solid-go-design", "https://google.github.io/styleguide/go/decisions#interfaces"]
+hints = [
+  'Interface segregation: Checkout only needs to look up a price. An interface with that one method, defined HERE and not next to the shop, is all it should ask for.',
+  'Open/closed: a new discount should be new code, not another case in a switch. `type Discount func(total int) int` is enough, there is no need for a class hierarchy.',
+  '`func Percent(p int) Discount { return func(total int) int { return total - total*p/100 } }`. Checkout applies them one after another: `for _, d := range discounts { total = d(total) }`.',
+]
+
+[[exercise]]
+id = "domain_model"
+dir = "02_domain_model"
+title = "An order that can't be wrong"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["domain_model.go"]
+concepts = ["domain-driven design", "value objects", "aggregates", "invariants"]
+docs = ["https://martinfowler.com/bliki/DDD_Aggregate.html", "https://martinfowler.com/bliki/ValueObject.html"]
+hints = [
+  'Money is a value object: no identity, never changed, only new values. Add returns a new Money, or ErrCurrency.',
+  'The fields of Order are not exported. So everybody has to go through its methods, and the rules live in ONE place.',
+  'Check everything first, and change the order only when nothing can go wrong any more.',
+  '''Lines returns a copy (`slices.Clone`). Otherwise somebody changes a line behind the order's back.''',
+]
+
+[[exercise]]
+id = "event_bus"
+dir = "03_event_bus"
+title = "Something has happened"
+kind = "complete"
+mode = "test"
+level = 4
+edit = ["event_bus.go"]
+concepts = ["event-driven architecture", "domain events", "generics", "loose coupling"]
+docs = ["https://martinfowler.com/articles/201701-event-driven.html"]
+hints = [
+  '`reflect.TypeFor[E]()` gives you the type of an event as a key: `handlers map[reflect.Type][]func(context.Context, any) error`.',
+  'Subscribe wraps the typed function: `func(ctx context.Context, e any) error { return h(ctx, e.(E)) }`.',
+  'Publish looks up `reflect.TypeOf(event)`. All handlers run, even if one fails. Collect the errors with errors.Join.',
+]
+
+[[exercise]]
+id = "api_versions"
+dir = "04_api_versions"
+title = "Two versions, one truth"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["api_versions.go"]
+concepts = ["API versioning", "DTOs", "Deprecation and Sunset headers", "backward compatibility"]
+docs = ["https://datatracker.ietf.org/doc/html/rfc8594", "https://datatracker.ietf.org/doc/html/rfc9745"]
+hints = [
+  'Each version has its own struct with JSON tags and a function that converts User into it. The domain type User has no tags, so it can change without breaking anybody.',
+  'v1 has one name: `u.First + " " + u.Last`. v2 has an object with first and last.',
+  'A small middleware sets the headers of v1: `w.Header().Set("Sunset", ...)` BEFORE the handler writes. The format for the time is http.TimeFormat, in UTC.',
+]
+
+[[exercise]]
+id = "go_compat"
+dir = "05_go_compat"
+title = "Don't break your users"
+kind = "debug"
+mode = "test"
+level = 3
+edit = ["go_compat.go"]
+concepts = ["backward compatibility", "library design", "functional options", "deprecation"]
+docs = ["https://go.dev/blog/module-compatibility", "https://go.dev/doc/go1compat"]
+hints = [
+  'Adding a parameter breaks every caller, even a variadic one breaks those who store the function in a variable. So Fetch gets its old form back, and the new feature gets a new name.',
+  '`func FetchWith(url string, opts ...Option) (string, error)` with `type Option func(*settings)`. After that you can add options for ever without breaking anybody.',
+  'Adding a method to an exported interface breaks everybody who has implemented it. Put the new one into a second interface, and ask for it: `if r, ok := l.(RetryLogger); ok { r.LogRetry(url) }`.',
+  'Mark the old function with a paragraph in its comment that starts with "Deprecated: ". Editors then strike it through. But it keeps working.',
+]
+
+[[exercise]]
+id = "code_review"
+dir = "06_code_review"
+title = "Checkpoint: \"Looks good to me?\""
+kind = "debug"
+mode = "test"
+level = 4
+race = true
+edit = ["code_review.go"]
+concepts = ["code review", "security", "error handling", "resource leaks", "races"]
+docs = ["https://go.dev/wiki/CodeReviewComments", "https://google.github.io/styleguide/go/"]
+hints = [
+  'Go through it like a reviewer: for each line, what if this fails? What if two people do it at the same time? What if the input is evil or huge?',
+  '''There are 6 problems: 1. a shared map without a lock, 2. the size of the upload isn't limited, 3. an ignored error, 4. the stranger's name in the path, 5. internal details in the answer, 6. no return after an error.''',
+  '`http.MaxBytesReader(w, r.Body, maxSize)` limits the size. Reading then fails with a *http.MaxBytesError: answer 413.',
+  'For names accept only what `filepath.IsLocal(name)` and `name == filepath.Base(name)` agree on. Everything else is a 400.',
+]

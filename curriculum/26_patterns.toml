@@ -1,0 +1,70 @@
+id = "26_patterns"
+title = "Design patterns in Go"
+part = "Industry expert"
+summary = 'How experienced teams structure code so that it stays easy to change: options, ports and adapters, decorators and state machines.'
+
+[[exercise]]
+id = "functional_options"
+dir = "01_functional_options"
+title = "Functional options"
+kind = "refactor"
+mode = "test"
+level = 3
+edit = ["functional_options.go"]
+concepts = ["functional options", "defaults", "validation in constructors"]
+docs = ["https://dave.cheney.net/2014/10/17/functional-options-for-friendly-apis", "https://github.com/uber-go/guide/blob/master/style.md#functional-options"]
+hints = [
+  'An option is a function that changes the server: `type Option func(*Server) error`.',
+  '`func WithPort(p int) Option { return func(s *Server) error { ...; s.Port = p; return nil } }`.',
+  'New takes `opts ...Option`: create a Server with the defaults, loop over opts, apply each, and stop at the first error.',
+]
+
+[[exercise]]
+id = "ports_adapters"
+dir = "02_ports_adapters"
+title = "Hexagonal: ports & adapters"
+kind = "refactor"
+mode = "test"
+level = 4
+edit = ["ports_adapters.go"]
+concepts = ["repository pattern", "dependency inversion", "domain errors", "clean architecture"]
+docs = ["https://go.dev/doc/modules/layout", "https://threedots.tech/post/introducing-clean-architecture/"]
+hints = [
+  'The service package owns the interfaces it needs (the ports). Storage and mail (the adapters) implement them. The domain never imports a database package.',
+  '`type Repo interface { ByEmail(ctx, email) (User, error); Save(ctx, User) error }` and `type Mailer interface { Send(ctx, to, subject string) error }`.',
+  'Register: normalise the address, validate it, look it up. ErrNotFound is the GOOD case here, nil means the address is taken, and anything else is a real failure that you return wrapped.',
+  'Save before you send the mail. When only the mail fails, the user exists all the same: return the user AND an error wrapping ErrWelcomeMail.',
+]
+
+[[exercise]]
+id = "decorators"
+dir = "03_decorators"
+title = "Decorators: add without touching"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["decorators.go"]
+concepts = ["decorator pattern", "composition", "caching", "metrics"]
+docs = ["https://go.dev/doc/effective_go#embedding"]
+hints = [
+  'A decorator implements the same interface as the thing it wraps, holds the original in a field, and calls it.',
+  'Counted: count first, call next.Rate, and count a failure if there was an error.',
+  'WithCache: keep a map from currency to rate and the time it was loaded. Fresh means now().Sub(loaded) < ttl. Never store failures.',
+  'WithFallback: try the first; only on error ask the second. If both fail, errors.Join both.',
+]
+
+[[exercise]]
+id = "state_machine"
+dir = "04_state_machine"
+title = "Checkpoint: an order's life"
+kind = "project"
+mode = "test"
+level = 3
+edit = ["state_machine.go"]
+concepts = ["finite state machine", "transition tables", "making illegal states impossible"]
+docs = ["https://go.dev/doc/effective_go#maps"]
+hints = [
+  'Describe the rules as data, not as ifs: `var next = map[State]map[Event]State{New: {Pay: Paid, Cancel: Cancelled}, ...}`.',
+  '`to, ok := next[o.state][ev]`: looking something up in a missing inner map is safe and gives ok = false.',
+  'History must return a copy (slices.Clone). Otherwise callers can rewrite the past.',
+]

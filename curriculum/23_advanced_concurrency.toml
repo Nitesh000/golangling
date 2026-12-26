@@ -1,0 +1,159 @@
+id = "23_advanced_concurrency"
+title = "Advanced concurrency"
+part = "Deep Go"
+summary = 'Leaks, deadlocks, atomics, the memory model and structured concurrency. This is the difference between code that usually works and code that always does.'
+
+[[exercise]]
+id = "rwmutex1"
+dir = "01_rwmutex1"
+title = "Many readers, one writer"
+kind = "complete"
+mode = "test"
+level = 2
+race = true
+edit = ["rwmutex1.go"]
+concepts = ["sync.RWMutex", "critical sections", "returning copies"]
+docs = ["https://pkg.go.dev/sync#RWMutex"]
+hints = [
+  'RLock lets many readers in at the same time. Lock waits until they are gone, and then lets in only one.',
+  'All: return `maps.Clone(s.m)` made under the read lock. If you return the map itself, others read it without any lock.',
+  'Update: read, compute and write under ONE Lock. Reading with RLock and then writing with Lock leaves a gap in between. (And taking Lock while you hold RLock is a deadlock.)',
+]
+
+[[exercise]]
+id = "lock_order"
+dir = "02_lock_order"
+title = "Bug hunt: the frozen bank"
+kind = "debug"
+mode = "test"
+level = 3
+race = true
+edit = ["lock_order.go"]
+concepts = ["deadlocks", "lock ordering", "livelocks"]
+docs = ["https://pkg.go.dev/sync#Mutex.TryLock", "https://go.dev/blog/race-detector"]
+hints = [
+  '''Ada sends to Bob and holds Ada's lock. At the same moment Bob sends to Ada and holds Bob's lock. Each of them now waits for the lock of the other one, for ever.''',
+  'If everybody takes the locks in the SAME order, no circle can form. The ids have an order: lock the account with the smaller id first.',
+  '''And if from and to are the same account? A Go mutex can't be locked twice, not even by the same goroutine.''',
+]
+
+[[exercise]]
+id = "goroutine_leak"
+dir = "03_goroutine_leak"
+title = "Bug hunt: goroutines that never go home"
+kind = "debug"
+mode = "test"
+level = 3
+race = true
+edit = ["goroutine_leak.go"]
+concepts = ["goroutine lifecycle", "goroutine leaks", "buffered channels", "cancellation"]
+docs = ["https://pkg.go.dev/runtime#NumGoroutine", "https://go.dev/blog/pipelines"]
+hints = [
+  'Fastest reads only ONE answer. All the other goroutines stand at `ch <- ...` and wait for a reader who never comes.',
+  'With `make(chan result, len(servers))` there is room for everybody, so each of them can put down its answer and leave.',
+  'They should also stop working once an answer is there: `ctx, cancel := context.WithCancel(ctx)` and `defer cancel()`.',
+  'Ticks: the goroutine needs a way out while it waits to send. Put the send in a select together with `<-ctx.Done()`.',
+]
+
+[[exercise]]
+id = "cancel_tree"
+dir = "04_cancel_tree"
+title = "Stop everything below"
+kind = "complete"
+mode = "test"
+level = 3
+race = true
+edit = ["cancel_tree.go"]
+concepts = ["cancellation propagation", "context.WithCancelCause", "context.WithoutCancel", "context.AfterFunc"]
+docs = ["https://pkg.go.dev/context#WithCancelCause", "https://pkg.go.dev/context#WithoutCancel", "https://pkg.go.dev/context#AfterFunc"]
+hints = [
+  '`ctx, cancel := context.WithCancelCause(parent)`: with cancel(err) you say WHY. Everybody below can ask `context.Cause(ctx)`, while ctx.Err() is just context.Canceled.',
+  'Process: the audit entry must be written even if the customer has closed the browser. `context.WithoutCancel(ctx)` keeps the values, but not the cancellation. Give it its own timeout.',
+  'CloseOnDone: `stop := context.AfterFunc(ctx, func() { c.Close() })` runs the function once ctx is done, without a goroutine that waits.',
+]
+
+[[exercise]]
+id = "pipelines"
+dir = "05_pipelines"
+title = "An assembly line"
+kind = "complete"
+mode = "test"
+level = 3
+race = true
+edit = ["pipelines.go"]
+concepts = ["pipelines", "fan-in", "generics with channels", "structured cancellation"]
+docs = ["https://go.dev/blog/pipelines"]
+hints = [
+  'Every stage looks the same: make a channel, start a goroutine that closes it with defer, and return the channel at once.',
+  'Each send stands in a select with `<-ctx.Done()`. Otherwise a stage waits for ever when the next one has stopped.',
+  'Merge: one goroutine per input copies to out. A WaitGroup counts them, and a last goroutine waits and closes out. Closing it earlier would make a send panic.',
+]
+
+[[exercise]]
+id = "backpressure"
+dir = "06_backpressure"
+title = "Say no before it's too late"
+kind = "complete"
+mode = "test"
+level = 3
+race = true
+edit = ["backpressure.go"]
+concepts = ["backpressure", "load shedding", "semaphores", "bounded queues"]
+docs = ["https://pkg.go.dev/golang.org/x/sync/semaphore", "https://sre.google/sre-book/handling-overload/"]
+hints = [
+  '`slots` with capacity running limits the work, `queue` with capacity running+waiting limits everybody who is inside.',
+  'First, without waiting: `select { case g.queue <- struct{}{}: default: return ErrBusy }`. And give the place back with defer.',
+  'Then wait for a slot, in a select together with ctx.Done(). Someone who gives up while waiting returns ctx.Err() without calling f.',
+]
+
+[[exercise]]
+id = "task_groups"
+dir = "07_task_groups"
+title = "No child left behind"
+kind = "complete"
+mode = "test"
+level = 4
+race = true
+edit = ["task_groups.go"]
+concepts = ["structured concurrency", "panic propagation", "first error wins"]
+docs = ["https://pkg.go.dev/golang.org/x/sync/errgroup", "https://pkg.go.dev/runtime/debug#Stack"]
+hints = [
+  'A panic in a goroutine ends the whole program, and nobody else can recover it. So each goroutine needs its own defer with recover.',
+  '`context.WithCancelCause` remembers only the first cause. So every task that fails calls cancel(err), and at the end the first error is `context.Cause(ctx)`.',
+  '''Wait with wg.Wait() before you look at the cause. If no task has failed, but the parent was cancelled, return the parent's error.''',
+]
+
+[[exercise]]
+id = "memory_model"
+dir = "08_memory_model"
+title = "Quiz: who sees what, and when?"
+kind = "predict"
+mode = "test"
+level = 4
+edit = ["memory_model.go"]
+concepts = ["Go memory model", "happens-before", "data races", "sync/atomic"]
+docs = ["https://go.dev/ref/mem", "https://research.swtch.com/gomm"]
+hints = [
+  'Without synchronisation nothing is guaranteed between goroutines. Not even that a value ever arrives, or that two writes are seen in the same order.',
+  'These create a "happens before": a send before its receive, a close before the receive of the zero value, Unlock before the next Lock, the go statement before the start of the goroutine, and Done before Wait returns.',
+  '''For an UNBUFFERED channel it holds the other way round too: the receive happens before the send is completed. With a buffer it doesn't, because the sender doesn't wait.''',
+  'In Go atomics are sequentially consistent: if you see an atomic store, you also see everything that was written before it.',
+]
+
+[[exercise]]
+id = "lock_free"
+dir = "09_lock_free"
+title = "Checkpoint: a stack without locks"
+kind = "project"
+mode = "test"
+level = 4
+race = true
+edit = ["lock_free.go"]
+concepts = ["lock-free programming", "compare-and-swap", "atomic.Pointer", "atomic.Int64"]
+docs = ["https://pkg.go.dev/sync/atomic#Pointer", "https://en.wikipedia.org/wiki/Treiber_stack"]
+hints = [
+  'CompareAndSwap(old, new) writes new only if old is still there, in one single step. It returns false if somebody else was faster. Then you look again and repeat.',
+  'Push: `for { n.next = s.head.Load(); if s.head.CompareAndSwap(n.next, n) { return } }`.',
+  'Pop: load head. If it is nil, the stack is empty. Otherwise try to replace it by head.next. The nodes themselves are never changed after they were published.',
+  '''Max: load the current value. If it isn't smaller than v, you are done. Otherwise CompareAndSwap, and repeat if that fails.''',
+]

@@ -1,0 +1,1 @@
+-- Step 2: add the column email.

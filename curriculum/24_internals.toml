@@ -1,0 +1,155 @@
+id = "24_internals"
+title = "Inside Go"
+part = "Deep Go"
+summary = 'Stack and heap, interfaces, reflection, the compiler, the garbage collector and the scheduler. You build small versions of them, and then nothing about Go is magic any more.'
+
+[[exercise]]
+id = "stack_heap"
+dir = "01_stack_heap"
+title = "Quiz: stack or heap?"
+kind = "predict"
+mode = "test"
+level = 3
+edit = ["stack_heap.go"]
+concepts = ["escape analysis", "stack allocation", "heap allocation", "-gcflags=-m"]
+docs = ["https://go.dev/doc/faq#stack_or_heap", "https://go.dev/doc/gc-guide"]
+hints = [
+  'The stack is freed when the function returns, at no cost. A value can stay there only if nobody can use it afterwards.',
+  '''A pointer alone doesn't mean heap. What matters is whether the pointer leaves the function.''',
+  'Storing a value in an interface that lives on (like a global `any`) means that Go needs an address for it, so it goes to the heap.',
+]
+
+[[exercise]]
+id = "iface_eface"
+dir = "02_iface_eface"
+title = "Quiz: two words in a box"
+kind = "predict"
+mode = "test"
+level = 3
+edit = ["iface_eface.go"]
+concepts = ["iface and eface", "dynamic types", "comparing interfaces", "method tables"]
+docs = ["https://research.swtch.com/interfaces", "https://go.dev/ref/spec#Comparison_operators"]
+hints = [
+  'An interface value is two pointers: one to the type (or, if the interface has methods, to a table with the type and its methods), and one to the data. `any` is called eface in the runtime, all others iface.',
+  'It is nil only if BOTH are nil. A nil pointer of type *T in an interface has a type.',
+  '''Two interfaces are equal if the types AND the values are equal. int and int64 are different types. Slices can't be compared, and here only the running program notices.''',
+]
+
+[[exercise]]
+id = "defer_panic"
+dir = "03_defer_panic"
+title = "Quiz: the last words of a function"
+kind = "predict"
+mode = "test"
+level = 3
+edit = ["defer_panic.go"]
+concepts = ["defer order", "evaluated arguments", "named results", "where recover works"]
+docs = ["https://go.dev/blog/defer-panic-and-recover", "https://go.dev/ref/spec#Handling_panics"]
+hints = [
+  'The arguments of a deferred call are computed at the defer statement, the call itself happens at the end.',
+  '`return x` first stores x in the result, then runs the deferred functions, then really returns. With a named result they can still change it.',
+  'recover works only when the deferred function calls it DIRECTLY, not from a function called by it.',
+  'A deferred function that panics replaces the first panic.',
+]
+
+[[exercise]]
+id = "reflect1"
+dir = "04_reflect1"
+title = "How do struct tags work?"
+kind = "complete"
+mode = "test"
+level = 4
+edit = ["reflect1.go"]
+concepts = ["reflect.Type and reflect.Value", "struct tags", "settable values", "Kind"]
+docs = ["https://go.dev/blog/laws-of-reflection", "https://pkg.go.dev/reflect"]
+hints = [
+  '`v := reflect.ValueOf(target)` must be a pointer to a struct: check `v.Kind() == reflect.Pointer` and `v.Elem().Kind() == reflect.Struct`. Go on with `v = v.Elem()`, because only what you reach through a pointer can be changed.',
+  '`for f, fv := range v.Fields()` (Go 1.26) or an index loop with `v.Type().Field(i)` and `v.Field(i)`. The tag is `f.Tag.Lookup("env")`. Fields without the tag are left alone.',
+  'Compare the exact type first: `case fv.Type() == reflect.TypeFor[time.Duration]()`, because the Kind of a Duration is Int64. Then switch on fv.Kind() for String, Int and Bool.',
+  '`fv.SetString(s)`, `fv.SetInt(int64(n))`, `fv.SetBool(b)`. For errors use the name of the variable: `fmt.Errorf("%s: %w", name, err)`.',
+]
+
+[[exercise]]
+id = "unsafe1"
+dir = "05_unsafe1"
+title = "Behind the compiler's back"
+kind = "optimize"
+mode = "test"
+level = 4
+edit = ["unsafe1.go"]
+concepts = ["unsafe.String", "unsafe.Slice", "zero-copy conversions", "aliasing"]
+docs = ["https://pkg.go.dev/unsafe", "https://go101.org/article/unsafe.html"]
+hints = [
+  'A string is a pointer and a length, a slice has the capacity in addition. `string(b)` copies the bytes, because b may change later and strings never do.',
+  '`unsafe.String(unsafe.SliceData(b), len(b))` makes a string that points at the same bytes. `unsafe.Slice(unsafe.StringData(s), len(s))` is the opposite.',
+  'Floats: `unsafe.Slice((*byte)(unsafe.Pointer(&f[0])), len(f)*8)`. &f[0] panics for an empty slice, so use unsafe.SliceData or treat it separately.',
+]
+
+[[exercise]]
+id = "tiny_compiler"
+dir = "06_tiny_compiler"
+title = "A compiler optimisation of your own"
+kind = "complete"
+mode = "test"
+level = 4
+edit = ["tiny_compiler.go"]
+concepts = ["lexing and parsing", "syntax trees", "constant folding", "go/ast"]
+docs = ["https://pkg.go.dev/go/ast", "https://go.dev/src/cmd/compile/README"]
+hints = [
+  '`parser.ParseExpr(src)` gives you the tree. `2 + 3*x` is a BinaryExpr with X = 2 and Y = another BinaryExpr.',
+  'Write a recursive function `fold(e ast.Expr) ast.Expr`: first fold the children, then look at the result. In case of a *ast.ParenExpr with a number inside, return just the number.',
+  'If both sides are an *ast.BasicLit of Kind token.INT, compute the result with strconv.Atoi and return a new BasicLit.',
+  'Never divide by zero in the compiler: leave `x / 0` as it is. And use printer.Fprint to turn the tree back into text.',
+]
+
+[[exercise]]
+id = "garbage_collector"
+dir = "07_garbage_collector"
+title = "Taking out the garbage"
+kind = "complete"
+mode = "test"
+level = 4
+edit = ["garbage_collector.go"]
+concepts = ["mark and sweep", "tri-colour marking", "reachability", "GOGC and GOMEMLIMIT"]
+docs = ["https://go.dev/doc/gc-guide", "https://pkg.go.dev/runtime/debug#SetGCPercent"]
+hints = [
+  '''White: not seen yet. Grey: seen, but its references aren't checked. Black: done. Keep the grey ones in a slice, and start with the roots.''',
+  'While there are grey objects: take one, make it black, and make all white objects that it refers to grey.',
+  '''When nothing is grey any more, everything that is still white can't be reached: that is the garbage. Objects that refer to each other in a circle don't matter, nobody reaches them.''',
+  'Recursion would need a deep stack for long lists. The slice of grey objects avoids that.',
+]
+
+[[exercise]]
+id = "make_channel"
+dir = "08_make_channel"
+title = "Channels without channels"
+kind = "complete"
+mode = "test"
+level = 4
+race = true
+edit = ["make_channel.go"]
+concepts = ["channel internals", "sync.Cond", "ring buffers", "close semantics"]
+docs = ["https://go.dev/src/runtime/chan.go", "https://pkg.go.dev/sync#Cond"]
+hints = [
+  'A mutex protects the buffer and the flag closed. Two conditions share that mutex: `notEmpty` and `notFull`, made with sync.NewCond(&c.mu).',
+  'Wait always stands in a loop: `for len(c.buf) == c.cap && !c.closed { c.notFull.Wait() }`. When you wake up, somebody else may have been faster.',
+  'Send panics if the channel is closed, also if it was closed while Send was waiting. Recv first empties the buffer, and only then returns false.',
+  'Signal wakes up one waiting goroutine, Broadcast all of them. Close needs Broadcast on both conditions.',
+]
+
+[[exercise]]
+id = "gmp_scheduler"
+dir = "09_gmp_scheduler"
+title = "Checkpoint: your own scheduler"
+kind = "project"
+mode = "test"
+level = 4
+edit = ["gmp_scheduler.go"]
+concepts = ["GMP model", "work stealing", "run queues", "fairness", "GOMAXPROCS"]
+docs = ["https://go.dev/src/runtime/proc.go", "https://pkg.go.dev/runtime#GOMAXPROCS"]
+hints = [
+  'Data: a `[][]G` with one local queue per P, and a `[]G` for the global one.',
+  'Go: if the local queue of p is full, its older half goes to the global queue, in order, and then the new one is added.',
+  'Next has four steps: every 61st call for this P looks into the global queue first. Then the local queue, then the global one, then stealing.',
+  'Stealing: visit the other Ps in the order p+1, p+2 and so on, around the end. From the first one with work take the older half, rounded up. Run the first of them, and put the others into your own queue.',
+]

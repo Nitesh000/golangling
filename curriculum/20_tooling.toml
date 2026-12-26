@@ -1,0 +1,141 @@
+id = "20_tooling"
+title = "Tools of the trade"
+part = "Deep Go"
+summary = '''Formatting, linting, debugging, profiling, versioning. Professionals spend as much time with Go's tools as with the language.'''
+
+[[exercise]]
+id = "tool_quiz"
+dir = "01_tool_quiz"
+title = "Quiz: which tool do you grab?"
+kind = "predict"
+mode = "test"
+level = 2
+edit = ["tool_quiz.go"]
+concepts = ["go vet", "golangci-lint", "Delve", "pprof", "go tool trace", "govulncheck", "go work"]
+docs = ["https://go.dev/doc/diagnostics", "https://golangci-lint.run", "https://github.com/go-delve/delve", "https://go.dev/doc/tutorial/govulncheck"]
+hints = [
+  'The answers are all in the list of the comment. Each tool is used once, and one of them is not needed.',
+  'pprof adds things up: this function used 40% of the time. A trace is a timeline: at 1.2 seconds everything stood still for the garbage collector.',
+  'go vet is part of Go and reports only things that are almost certainly wrong. golangci-lint is a separate program that runs many linters at once.',
+]
+
+[[exercise]]
+id = "build_quiz"
+dir = "02_build_quiz"
+title = "Quiz: one command, any computer"
+kind = "predict"
+mode = "test"
+level = 2
+edit = ["build_quiz.go"]
+concepts = ["cross-compilation", "CGO", "ldflags", "inlining", "go generate"]
+docs = ["https://pkg.go.dev/cmd/go#hdr-Environment_variables", "https://pkg.go.dev/cmd/link", "https://pkg.go.dev/cmd/compile"]
+hints = [
+  '`GOOS=windows GOARCH=arm64 go build` is all it takes to build for another system.',
+  'With cgo a program can call C code, but then it needs a C compiler to build and C libraries to run. `CGO_ENABLED=0` turns that off.',
+  '''`-gcflags` talks to the compiler, `-ldflags` to the linker. The linker's -X sets a string variable, and the compiler's -m prints its decisions.''',
+]
+
+[[exercise]]
+id = "build_tags"
+dir = "03_build_tags"
+title = "One program, three systems"
+kind = "fix"
+mode = "test"
+level = 2
+edit = ["opener_other.go", "debug_on.go", "debug_off.go"]
+concepts = ["build constraints", "file name suffixes", "debug builds"]
+docs = ["https://pkg.go.dev/cmd/go#hdr-Build_constraints"]
+hints = [
+  'opener_darwin.go and opener_windows.go need no tag: the ending of the name says it. opener_other.go is for everything else.',
+  'A tag is a comment at the very top, followed by an empty line: `//go:build !darwin && !windows`.',
+  'debug_on.go gets `//go:build debug` and debug_off.go the opposite, `//go:build !debug`. Then `go build -tags debug` switches between them.',
+]
+
+[[exercise]]
+id = "go_examples"
+dir = "04_go_examples"
+title = "Documentation that can't lie"
+kind = "write-tests"
+mode = "mutate"
+level = 2
+edit = ["go_examples_test.go"]
+concepts = ["testable examples", "Output comments", "go doc"]
+docs = ["https://go.dev/blog/examples", "https://pkg.go.dev/testing#hdr-Examples"]
+hints = [
+  'An example prints something and ends with a comment `// Output:` that lists what it should print. Without that comment it is compiled, but never run.',
+  'The name decides where it appears in the documentation: ExampleSlug belongs to Slug, ExampleSlug_symbols is a second example for it.',
+  'You need upper case letters, spaces, symbols, several symbols in a row, and symbols at the end: "Hello, World!" covers most of it.',
+]
+
+[[exercise.mutant]]
+desc = "upper case stays"
+file = "go_examples.go"
+old = "strings.ToLower(title)"
+new = "title"
+
+[[exercise.mutant]]
+desc = "every symbol becomes its own dash"
+file = "go_examples.go"
+old = "if !gap {"
+new = "if !gap || r == r {"
+
+[[exercise.mutant]]
+desc = "a dash stays at the end"
+file = "go_examples.go"
+old = "strings.Trim(b.String(), \"-\")"
+new = "b.String()"
+
+[[exercise.mutant]]
+desc = "digits are lost"
+file = "go_examples.go"
+old = "unicode.IsDigit(r)"
+new = "false"
+
+[[exercise]]
+id = "benchmark1"
+dir = "05_benchmark1"
+title = "Measure, don't guess"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["bench_test.go"]
+concepts = ["benchmarks", "b.Loop", "b.ReportAllocs", "benchstat"]
+docs = ["https://pkg.go.dev/testing#B.Loop", "https://go.dev/blog/testing-b-loop", "https://pkg.go.dev/golang.org/x/perf/cmd/benchstat"]
+hints = [
+  'A benchmark is a function `BenchmarkXxx(b *testing.B)` that repeats the work: `for b.Loop() { ... }`. Go decides how often.',
+  '''Prepare the data BEFORE the loop. What happens before the first b.Loop() isn't measured.''',
+  '`b.ReportAllocs()` adds the memory columns to the result, as if you had used -benchmem.',
+]
+
+[[exercise]]
+id = "open_profiler"
+dir = "06_open_profiler"
+title = "Bug hunt: the open profiler"
+kind = "debug"
+mode = "test"
+level = 3
+edit = ["open_profiler.go"]
+concepts = ["net/http/pprof", "http.DefaultServeMux", "admin port", "profiling in production"]
+docs = ["https://pkg.go.dev/net/http/pprof", "https://go.dev/blog/pprof"]
+hints = [
+  'Importing net/http/pprof has a side effect: it registers its pages on http.DefaultServeMux.',
+  'http.HandleFunc without a mux also uses http.DefaultServeMux. So the shop and the profiler share one mux. Give the shop its own: `mux := http.NewServeMux()`.',
+  'Admin needs the pages explicitly: `mux.HandleFunc("/debug/pprof/", pprof.Index)`, and also Cmdline, Profile, Symbol and Trace under /debug/pprof/cmdline and so on.',
+]
+
+[[exercise]]
+id = "versioning"
+dir = "07_versioning"
+title = "Checkpoint: be the go command"
+kind = "project"
+mode = "test"
+level = 4
+edit = ["versioning.go"]
+concepts = ["semantic versioning", "minimal version selection", "dependency graphs"]
+docs = ["https://semver.org", "https://go.dev/ref/mod#minimal-version-selection", "https://go.dev/blog/versioning-proposal"]
+hints = [
+  'Compare: remove the "v", cut off the pre-release at the first "-", split the rest at the dots and compare NUMBERS, so that v1.10.0 is newer than v1.9.0.',
+  'A version with a pre-release is older than the same version without one: v2.0.0-beta < v2.0.0. Two pre-releases can be compared as text here.',
+  'NextVersion: a breaking change raises the first number and resets the others, a feature raises the second, a fix the third. Below v1.0.0 a breaking change raises only the second.',
+  '''BuildList: start with a queue of the main module's requirements. For each `name@version`, remember the highest version per name, and add its own requirements to the queue. Keep a set of visited entries, because graphs can contain cycles.''',
+]

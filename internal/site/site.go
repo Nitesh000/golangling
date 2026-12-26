@@ -185,7 +185,7 @@ func render(t *template.Template, name, path string, data page) error {
 	return os.WriteFile(path, b.Bytes(), 0o644)
 }
 
-var commentMark = regexp.MustCompile(`(?m)^// ?`)
+var commentMark = regexp.MustCompile(`(?m)^(//|#) ?`)
 
 // introduction turns the comment at the top of an exercise into HTML.
 func introduction(c *course.Course, e *course.Exercise) (template.HTML, error) {
@@ -193,10 +193,16 @@ func introduction(c *course.Course, e *course.Exercise) (template.HTML, error) {
 	if err != nil {
 		return "", err
 	}
-	head, _, _ := strings.Cut(string(files[e.Edit[len(e.Edit)-1]]), "\n\n")
+	head := ""
+	for _, name := range e.Edit {
+		h, _, _ := strings.Cut(string(files[name]), "\n\n")
+		if strings.Contains(h, " Check it:") {
+			head = commentMark.ReplaceAllString(h, "")
+		}
+	}
 	_, head, _ = strings.Cut(head, "\n")             // the title is shown separately
-	head, _, _ = strings.Cut(head, "\n// Check it:") // so are the commands
-	doc := new(comment.Parser).Parse(commentMark.ReplaceAllString(head, ""))
+	head, _, _ = strings.Cut(head, "\nCheck it:") // so are the commands
+	doc := new(comment.Parser).Parse(head)
 	pr := &comment.Printer{HeadingLevel: 4}
 	// The printer escapes the text; the exercises are our own anyway.
 	return template.HTML(inlineCode(string(pr.HTML(doc)))), nil
