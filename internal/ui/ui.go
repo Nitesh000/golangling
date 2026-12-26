@@ -43,7 +43,15 @@ func Prose(s string, width int) string {
 	var out strings.Builder
 	for i, part := range strings.Split(lipgloss.NewStyle().Width(width).Render(s), "`") {
 		if i%2 == 1 {
-			out.WriteString(Code.Render(part))
+			// Line by line, or lipgloss pads all of them to the same width.
+			lines := strings.Split(part, "\n")
+			for j, l := range lines {
+				if j < len(lines)-1 {
+					l = strings.TrimRight(l, " ")
+				}
+				lines[j] = Code.Render(l)
+			}
+			out.WriteString(strings.Join(lines, "\n"))
 		} else {
 			out.WriteString(part)
 		}
