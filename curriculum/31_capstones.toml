@@ -1,7 +1,7 @@
 id = "31_capstones"
 title = "Capstone projects"
 part = "Industry expert"
-summary = 'Four small versions of real infrastructure, each built from everything you have learned. Finish these and you can call yourself a Go developer.'
+summary = 'Eight small versions of real infrastructure, each built from everything you have learned. Finish these and you can call yourself a Go developer.'
 
 [[exercise]]
 id = "url_shortener"
@@ -78,4 +78,92 @@ hints = [
   '''Failover: the proxy's ErrorHandler is called when the backend can't be reached. Mark it as unhealthy there and pass the request to the next one. Count the tries in the request's context, or loop in ServeHTTP.''',
   'Only repeat what is safe: GET and HEAD. A POST may have reached the backend already, and running it twice could pay twice. Answer 502 instead.',
   'CheckNow asks all backends for /healthz at the same time, with a client timeout. Only status 200 is healthy. That is also how a backend comes back.',
+]
+
+[[exercise]]
+id = "mini_redis"
+dir = "05_mini_redis"
+title = "Your own Redis"
+kind = "project"
+mode = "test"
+level = 5
+race = true
+edit = ["mini_redis.go"]
+concepts = ["TCP servers", "the RESP protocol", "expiring keys", "pipelining"]
+docs = ["https://redis.io/docs/latest/develop/reference/protocol-spec/", "https://pkg.go.dev/github.com/redis/go-redis/v9"]
+hints = [
+  '''Reading: a command is `*2\r
+$3\r
+GET\r
+$1\r
+k\r
+`. Read a line, check for "*", take the number n, and then n times: a line with "$" and a length, that many bytes with io.ReadFull, and the final \r
+.''',
+  'Limit the numbers (for example 1024 parts and 1 MB each) before you make a slice.',
+  '''Writing: "+OK\r
+" is a status, ":5\r
+" a number, "-ERR text\r
+" an error, "$5\r
+hello\r
+" a text and "$-1\r
+" is nil.''',
+  'Use a bufio.Writer, and Flush only when `r.Buffered() == 0`. With pipelining many commands arrive at once, and then many answers go out together.',
+  '''Expiring: store the time next to the value, and check it when you read. Something expired counts as not there, also for INCR and DEL. Commands aren't case-sensitive.''',
+  'INCR reads and writes under ONE lock, and it keeps the expiry time. SET without PX removes it.',
+]
+
+[[exercise]]
+id = "distributed_queue"
+dir = "06_distributed_queue"
+title = "A job queue for many machines"
+kind = "project"
+mode = "test"
+level = 5
+edit = ["distributed_queue.go"]
+concepts = ["visibility timeouts", "at-least-once delivery", "dead letters", "backoff", "fencing tokens"]
+docs = ["https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html"]
+hints = [
+  'One struct per job is enough: payload, attempts, availableAt, receipt. A leased job is simply one whose availableAt lies in the future. Then a crashed worker needs no special treatment.',
+  'Lease: walk through the jobs in the order they came, and take the first one with availableAt not after now. If it has had maxAttempts already, it goes to the dead letters, and you go on searching.',
+  '''Each lease gets a new receipt, from a counter. Ack, Extend and Fail accept only the CURRENT receipt of a lease that hasn't expired. Everything else is ErrLost: somebody else may have the job by now.''',
+  'Fail waits 1s, 2s, 4s and so on: `time.Second << (attempts-1)`. After the last attempt the job goes straight to the dead letters.',
+  'Push remembers the ids of all jobs, also of the finished ones, and ignores what it knows.',
+]
+
+[[exercise]]
+id = "observability"
+dir = "07_observability"
+title = "Your own monitoring"
+kind = "project"
+mode = "test"
+level = 5
+race = true
+edit = ["observability.go"]
+concepts = ["metrics", "percentiles", "traces", "correlating logs", "alerts", "SLOs"]
+docs = ["https://sre.google/sre-book/monitoring-distributed-systems/", "https://opentelemetry.io/docs/concepts/observability-primer/"]
+hints = [
+  'Percentile p of n sorted values (nearest rank): the value at position ceil(p/100 * n), counted from 1. As whole numbers: `(p*n + 99) / 100`.',
+  'Only root spans (without a parent) are requests. Summary looks at those whose End lies after now - window.',
+  'Trace: first group the spans by their parent, with the children sorted by Start. Then a recursive function visits the root with depth 0, its children with depth 1, and so on. Put the logs of the trace into the lines of their span.',
+  'A span whose parent never arrived (services do crash) must not disappear. Treat it like a root.',
+  'Alerts: burn = error rate / allowed error rate. With an SLO of 99.9 percent, 0.1 percent of errors is a burn of 1. To avoid false alarms, require a minimum number of requests.',
+]
+
+[[exercise]]
+id = "raft_kv"
+dir = "08_raft_kv"
+title = "The final boss: Raft"
+kind = "project"
+mode = "test"
+level = 5
+edit = ["raft_kv.go"]
+concepts = ["consensus", "leader election", "log replication", "majorities", "fault tolerance"]
+docs = ["https://raft.github.io/raft.pdf", "https://raft.github.io", "https://thesecretlivesofdata.com/raft/"]
+hints = [
+  'Read figure 2 of the paper. Your three functions are its boxes "RequestVote RPC", "AppendEntries RPC" and the last rule for leaders.',
+  'Both handlers start in the same way: a request with an older term is refused, one with a newer term turns you into a follower of that term, `n.stepDown(req.Term)`. An AppendEntries of the SAME term also turns a candidate into a follower.',
+  '''Vote only once per term (VotedFor is -1 or this candidate), and only if the candidate's log is at least as up to date: a higher last term wins, and with equal terms the longer log.''',
+  'Append: refuse if you have no entry at PrevIndex, or one with another term. Otherwise compare entry by entry. Only at the first DIFFERENCE cut off the rest and append. If you always cut, a late message destroys newer entries.',
+  'Commit of a follower: `min(req.Commit, index of the last entry in this request)`, and it never goes back.',
+  'CommitIndex: sort the numbers and look for the highest index that a majority has. But only an entry of the CURRENT term counts (section 5.4.2 of the paper). Older ones are committed along with it.',
 ]

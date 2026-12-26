@@ -1,0 +1,142 @@
+id = "29_delivery"
+title = "Ship it"
+part = "Industry expert"
+summary = 'Containers, Kubernetes, CI/CD, secrets, tracing, safe rollouts and disaster recovery. Your code is worth something once it runs somewhere else than on your computer.'
+
+[[exercise]]
+id = "dockerfile1"
+dir = "01_dockerfile1"
+title = "A container of 10 MB"
+kind = "debug"
+mode = "test"
+level = 2
+edit = ["Dockerfile"]
+concepts = ["Docker", "multi-stage builds", "layer caching", "static binaries", "non-root users"]
+docs = ["https://docs.docker.com/build/building/multi-stage/", "https://github.com/GoogleContainerTools/distroless"]
+hints = [
+  'Two stages: `FROM golang:1.26 AS build` compiles, then `FROM gcr.io/distroless/static-debian12:nonroot` receives only the program: `COPY --from=build /app /app`.',
+  '''Docker keeps the result of each step until its input changes. Copy go.mod and go.sum and run `go mod download` BEFORE `COPY . .`. Then changing your code doesn't download everything again.''',
+  'The small image has no C library, so build with `CGO_ENABLED=0`.',
+  '''`ENTRYPOINT ["/app"]` starts your program directly. Without the brackets a shell is in between, which doesn't exist here and wouldn't pass on SIGTERM, so your graceful shutdown would never run.''',
+]
+
+[[exercise]]
+id = "health_probes"
+dir = "02_health_probes"
+title = "Are you alive? Are you ready?"
+kind = "complete"
+mode = "test"
+level = 3
+race = true
+edit = ["health_probes.go"]
+concepts = ["liveness and readiness", "health checks", "timeouts", "draining"]
+docs = ["https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/"]
+hints = [
+  'Liveness answers only "does the process still react?". It must NOT look at the database: if the database is down, restarting all your servers makes things worse.',
+  '''Readiness runs all checks, each with the same short timeout: `ctx, cancel := context.WithTimeout(r.Context(), h.Timeout)`. Run them at the same time, so that a slow one doesn't delay the others.''',
+  'A check that ignores its context must not block the answer. So wait in a select for its result (from a buffered channel) or ctx.Done().',
+  'Shutdown: an atomic.Bool. Once it is set, readiness is 503, while liveness stays 200, because the remaining requests are still being served.',
+]
+
+[[exercise]]
+id = "k8s1"
+dir = "03_k8s1"
+title = "Kubernetes: repair the deployment"
+kind = "debug"
+mode = "test"
+level = 3
+edit = ["deployment.yaml"]
+concepts = ["Kubernetes deployments", "selectors", "probes", "resource limits", "rolling updates", "secrets"]
+docs = ["https://kubernetes.io/docs/concepts/workloads/controllers/deployment/", "https://kubernetes.io/docs/concepts/configuration/secret/"]
+hints = [
+  'A Deployment finds its Pods by their labels. selector.matchLabels and template.metadata.labels must be the same.',
+  'maxUnavailable: 0 means that a new Pod has to be ready before an old one goes. That needs a readinessProbe, or "ready" means nothing. The paths are those of the last exercise.',
+  'Requests are what a Pod surely gets, limits are what it may use at most. Set the environment variable GOMEMLIMIT a bit below the memory limit, for example 230MiB for 256Mi, so that the garbage collector works harder before the Pod is killed.',
+  'The password: `valueFrom: { secretKeyRef: { name: shop, key: db-password } }` instead of `value:`.',
+]
+
+[[exercise]]
+id = "ci1"
+dir = "04_ci1"
+title = "A robot that checks everything"
+kind = "complete"
+mode = "test"
+level = 2
+edit = ["ci.yaml"]
+concepts = ["CI/CD", "GitHub Actions", "race detector in CI", "govulncheck", "least privilege"]
+docs = ["https://docs.github.com/en/actions/use-cases-and-examples/building-and-testing/building-and-testing-go", "https://go.dev/doc/security/best-practices"]
+hints = [
+  'Each step is either `- uses: owner/action@version` or `- run: command`. The indentation has to be the same as in the steps that are already there.',
+  'The test step: `- run: go test -race ./...`. For the formatting: `- run: test -z "$(gofmt -l .)"` fails if gofmt lists a file.',
+  '''govulncheck isn't part of Go, but this runs it: `go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...`.''',
+  'At the top level: `permissions:` and below it `contents: read`.',
+]
+
+[[exercise]]
+id = "secrets1"
+dir = "05_secrets1"
+title = "Passwords that don't talk"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["secrets1.go"]
+concepts = ["secrets management", "redaction", "slog.LogValuer", "secrets as files"]
+docs = ["https://pkg.go.dev/log/slog#LogValuer", "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"]
+hints = [
+  'fmt uses String for %v and %s, and GoString for %#v. JSON uses MarshalJSON, slog uses LogValue. Four small methods with a value receiver.',
+  '''If the field with the text isn't exported, reflection-based printers can't get at it so easily either.''',
+  '''Load: NAME_FILE comes first. Read the file with os.ReadFile and cut off the line break at the end, that `echo` leaves: `strings.TrimRight(s, "\r
+")`.''',
+  'If both are missing, or the value is empty, return an error that contains the NAME, and never the value.',
+]
+
+[[exercise]]
+id = "otel1"
+dir = "06_otel1"
+title = "OpenTelemetry: follow one request"
+kind = "complete"
+mode = "test"
+level = 4
+edit = ["otel1.go"]
+concepts = ["OpenTelemetry", "distributed tracing", "spans", "context propagation", "traceparent"]
+docs = ["https://opentelemetry.io/docs/languages/go/", "https://www.w3.org/TR/trace-context/"]
+hints = [
+  '`ctx, span := tracer.Start(ctx, "name")` and right after it `defer span.End()`. The new ctx knows the span. Pass it on, or the next span has no parent.',
+  'Details of a span: `span.SetAttributes(attribute.Int("cart.items", n))`. For errors two calls: `span.RecordError(err)` and `span.SetStatus(codes.Error, err.Error())`.',
+  'Outgoing: `propagation.TraceContext{}.Inject(ctx, propagation.HeaderCarrier(req.Header))` writes the header traceparent.',
+  'Incoming: `ctx := propagation.TraceContext{}.Extract(r.Context(), propagation.HeaderCarrier(r.Header))`, start a span with it, and call `next.ServeHTTP(w, r.WithContext(ctx))`.',
+]
+
+[[exercise]]
+id = "canary1"
+dir = "07_canary1"
+title = "One percent first"
+kind = "complete"
+mode = "test"
+level = 3
+edit = ["canary1.go"]
+concepts = ["canary releases", "blue-green deployments", "feature flags", "automatic rollback"]
+docs = ["https://martinfowler.com/bliki/CanaryRelease.html", "https://sre.google/workbook/canarying-releases/"]
+hints = [
+  '''A user should always get the same version, so don't roll dice. Compute a number from 0 to 99 from the name: a hash (hash/fnv) modulo 100.''',
+  'The user is in if that number is LESS than percent. So everybody who is in at 5 percent is still in at 50 percent.',
+  'Mix the name of the feature into the hash: `feature + "/" + user`. Otherwise it is always the same people who get to test everything.',
+  'Judge: too few requests -> Wait. Compare rates and not counts, because the canary gets far fewer requests. Multiply instead of dividing, and you avoid the division by zero.',
+]
+
+[[exercise]]
+id = "disaster"
+dir = "08_disaster"
+title = "Checkpoint: the day the database burned"
+kind = "project"
+mode = "test"
+level = 4
+edit = ["disaster.go"]
+concepts = ["disaster recovery", "RPO and RTO", "point-in-time recovery", "backup verification", "retention"]
+docs = ["https://sre.google/sre-book/data-integrity/", "https://www.postgresql.org/docs/current/continuous-archiving.html"]
+hints = [
+  'Restore: sort a copy of the backups by Seq, newest first. Take the first one whose checksum is right: `sum := sha256.Sum256(b.Data)`, compare `hex.EncodeToString(sum[:])`.',
+  'Then sort a copy of the log by Seq, skip everything up to the Seq of the backup, and stop at `until`. Each remaining entry has to have exactly the next number, or a piece is missing: ErrGap.',
+  '''A corrupt backup isn't the end: an older one plus a longer piece of the log gives the same result.''',
+  'Keep: everything younger than 7 days stays. For older ones, walk from the newest to the oldest, and keep the first of each week that you meet, until they are older than 28 days. `t.ISOWeek()` gives you year and week.',
+]

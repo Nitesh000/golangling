@@ -585,3 +585,890 @@ func TestConcurrent(t *testing.T) {
 	wg.Wait()
 	assert.EqualValues(t, 40, a.hits.Load()+b.hits.Load())
 }
+-- 05_mini_redis/mini_redis.go --
+// mini_redis: Your own Redis
+//
+// Redis is a map behind a TCP connection, with a protocol you can read. That is the
+// secret of its speed. Yours will speak the same language, so real clients work with
+// it: the tests use go-redis. When it is done, start it with a small main function
+// and try redis-cli, if you have it.
+//
+// YOUR TASK: write Serve with these commands:
+//
+//	PING                  +PONG
+//	SET key value         +OK        also: SET key value PX milliseconds
+//	GET key               the value, or nil
+//	DEL key...            how many of them existed
+//	INCR key              the new number. A missing key counts as 0
+//
+// Unknown commands, a wrong number of arguments, and INCR on a text are answered with
+// "-ERR ..." and the connection stays open. Garbage closes it.
+//
+// Check it:  go run . check mini_redis
+// Stuck?     go run . hint mini_redis
+
+package miniredis
+
+import (
+	"net"
+	"time"
+)
+
+type Server struct {
+	Now func() time.Time
+
+	// TODO
+}
+
+func New() *Server {
+	return &Server{Now: time.Now}
+}
+
+// Serve accepts connections until ln is closed. Then it returns nil.
+func (s *Server) Serve(ln net.Listener) error {
+	// TODO
+	return nil
+}
+-- 05_mini_redis/mini_redis_test.go --
+package miniredis
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/redis/go-redis/v9"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func start(t *testing.T) (ctx context.Context, rdb *redis.Client, addr string, clock *atomic.Int64) {
+	t.Helper()
+	s := New()
+	clock = &atomic.Int64{}
+	s.Now = func() time.Time { return time.UnixMilli(1_000_000 + clock.Load()) }
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	done := make(chan error, 1)
+	go func() { done <- s.Serve(ln) }()
+	rdb = redis.NewClient(&redis.Options{Addr: ln.Addr().String(), Protocol: 2, DisableIdentity: true,
+		MaxRetries: -1, ReadTimeout: 2 * time.Second, DialTimeout: 2 * time.Second})
+	t.Cleanup(func() {
+		rdb.Close()
+		ln.Close()
+		select {
+		case err := <-done:
+			assert.NoError(t, err)
+		case <-time.After(2 * time.Second):
+			t.Error("Serve doesn't end when the listener is closed")
+		}
+	})
+	return t.Context(), rdb, ln.Addr().String(), clock
+}
+
+func TestSetAndGet(t *testing.T) {
+	ctx, rdb, _, _ := start(t)
+	assert.Equal(t, "PONG", rdb.Ping(ctx).Val())
+	assert.ErrorIs(t, rdb.Get(ctx, "nothing").Err(), redis.Nil)
+	for _, v := range []string{"hello", "", "two\r\nlines", strings.Repeat("x", 100_000)} {
+		require.NoError(t, rdb.Set(ctx, "k", v, 0).Err())
+		got, err := rdb.Get(ctx, "k").Result()
+		require.NoError(t, err)
+		assert.True(t, v == got, "a value of %d bytes came back wrong", len(v))
+	}
+	rdb.Set(ctx, "k2", "v", 0)
+	assert.EqualValues(t, 2, rdb.Del(ctx, "k", "k2", "k3").Val())
+	assert.ErrorIs(t, rdb.Get(ctx, "k").Err(), redis.Nil)
+}
+
+func TestExpiry(t *testing.T) {
+	ctx, rdb, _, clock := start(t)
+	require.NoError(t, rdb.Set(ctx, "n", "5", 500*time.Millisecond).Err())
+	clock.Store(499)
+	assert.EqualValues(t, 6, rdb.Incr(ctx, "n").Val())
+	clock.Store(500)
+	assert.ErrorIs(t, rdb.Get(ctx, "n").Err(), redis.Nil, "INCR must keep the expiry time")
+	assert.EqualValues(t, 0, rdb.Del(ctx, "n").Val())
+	assert.EqualValues(t, 1, rdb.Incr(ctx, "n").Val())
+	rdb.Set(ctx, "k", "a", 100*time.Millisecond)
+	rdb.Set(ctx, "k", "b", 0)
+	clock.Store(10_000)
+	assert.Equal(t, "b", rdb.Get(ctx, "k").Val(), "a SET without a time removes the old one")
+}
+
+func TestCrowd(t *testing.T) {
+	ctx, rdb, _, _ := start(t)
+	var wg sync.WaitGroup
+	for range 10 {
+		wg.Go(func() {
+			for range 50 {
+				rdb.Incr(ctx, "hits")
+			}
+		})
+	}
+	wg.Wait()
+	assert.Equal(t, "500", rdb.Get(ctx, "hits").Val())
+}
+
+func TestPipeline(t *testing.T) {
+	ctx, rdb, _, _ := start(t)
+	pipe := rdb.Pipeline()
+	for i := range 200 {
+		pipe.Set(ctx, fmt.Sprint("k", i), i, 0)
+	}
+	last := pipe.Get(ctx, "k199")
+	_, err := pipe.Exec(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, "199", last.Val())
+}
+
+func TestErrors(t *testing.T) {
+	ctx, rdb, _, _ := start(t)
+	rdb.Set(ctx, "text", "abc", 0)
+	assert.ErrorContains(t, rdb.Incr(ctx, "text").Err(), "ERR")
+	assert.ErrorContains(t, rdb.Do(ctx, "FLY", "away").Err(), "ERR")
+	assert.ErrorContains(t, rdb.Do(ctx, "GET").Err(), "ERR")
+	assert.Equal(t, "abc", rdb.Do(ctx, "get", "text").Val(), "lower case is fine")
+}
+
+func TestGarbage(t *testing.T) {
+	_, _, addr, _ := start(t)
+	for _, junk := range []string{"hello\r\n", "*1\r\n$999999999999\r\n", "*-5\r\n", "*1\r\n$3\r\nPINGPONG\r\n"} {
+		conn, err := net.Dial("tcp", addr)
+		require.NoError(t, err)
+		conn.SetDeadline(time.Now().Add(2 * time.Second))
+		io.WriteString(conn, junk)
+		_, err = io.ReadAll(conn)
+		if err != nil {
+			assert.NotContains(t, err.Error(), "timeout", "the connection stays open after %q", junk)
+		}
+		conn.Close()
+	}
+}
+-- 06_distributed_queue/distributed_queue.go --
+// distributed_queue: A job queue for many machines
+//
+// The job queue from before lived in one program. In a real system workers run on
+// many machines, and any of them can vanish at any moment. This is how SQS and
+// similar services handle that:
+//
+//	1. A worker doesn't take a job, it borrows it: for 30 seconds nobody else sees it.
+//	2. When it is done, it says so (Ack), and the job is deleted.
+//	3. If it doesn't say anything, the job comes back by itself.
+//	4. A job that fails again and again goes to the dead letters, for humans to see.
+//
+// YOUR TASK: write the broker. A second one behind the network would call it through
+// HTTP or gRPC, but that is only plumbing. The rules are the interesting part.
+//
+// Check it:  go run . check distributed_queue
+// Stuck?     go run . hint distributed_queue
+
+package distributedqueue
+
+import (
+	"errors"
+	"time"
+)
+
+var ErrLost = errors.New("this lease is no longer valid")
+
+const MaxAttempts = 3
+
+type Lease struct {
+	ID      string
+	Payload string
+	Attempt int // 1 for the first one
+	Receipt int // proof that you are the current borrower
+}
+
+type Queue struct {
+	Now func() time.Time
+
+	// TODO
+}
+
+// Push adds a job. A job with an id that was used before is ignored, so a sender who
+// isn't sure can simply push again.
+func (q *Queue) Push(id, payload string) {
+	// TODO
+}
+
+// Lease borrows the oldest job that is available, for the time ttl. It returns false
+// if there is none. A job that was borrowed MaxAttempts times and came back goes to
+// the dead letters instead.
+func (q *Queue) Lease(ttl time.Duration) (Lease, bool) {
+	// TODO
+	return Lease{}, false
+}
+
+// Ack reports success and deletes the job. It returns ErrLost if the lease has expired
+// or was finished already.
+func (q *Queue) Ack(l Lease) error {
+	// TODO
+	return nil
+}
+
+// Extend makes the lease last until ttl from now, for jobs that take longer. It returns
+// ErrLost like Ack.
+func (q *Queue) Extend(l Lease, ttl time.Duration) error {
+	// TODO
+	return nil
+}
+
+// Fail reports a failure. The job is available again after 1 second, after its second
+// attempt 2 seconds, and so on, twice as long each time. After the last attempt it goes to the
+// dead letters. It returns ErrLost like Ack.
+func (q *Queue) Fail(l Lease) error {
+	// TODO
+	return nil
+}
+
+// Dead returns the ids of the dead letters, in the order they died.
+func (q *Queue) Dead() []string {
+	// TODO
+	return nil
+}
+-- 06_distributed_queue/distributed_queue_test.go --
+package distributedqueue
+
+import (
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+type world struct {
+	*Queue
+	now time.Time
+}
+
+func setup(jobs ...string) *world {
+	w := &world{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	w.Queue = &Queue{Now: func() time.Time { return w.now }}
+	for _, j := range jobs {
+		w.Push(j, "payload of "+j)
+	}
+	return w
+}
+
+func (w *world) pass(d time.Duration) { w.now = w.now.Add(d) }
+
+func (w *world) lease(t *testing.T, id string, attempt int) Lease {
+	t.Helper()
+	l, ok := w.Lease(30 * time.Second)
+	require.True(t, ok, "expected the job %q", id)
+	require.Equal(t, id, l.ID)
+	require.Equal(t, "payload of "+id, l.Payload)
+	require.Equal(t, attempt, l.Attempt)
+	return l
+}
+
+func (w *world) nothing(t *testing.T) {
+	t.Helper()
+	l, ok := w.Lease(30 * time.Second)
+	require.False(t, ok, "got the job %q, but nothing should be available", l.ID)
+}
+
+func TestHappyPath(t *testing.T) {
+	w := setup("a", "b")
+	a := w.lease(t, "a", 1)
+	b := w.lease(t, "b", 1)
+	w.nothing(t)
+	assert.NoError(t, w.Ack(b))
+	assert.NoError(t, w.Ack(a))
+	assert.ErrorIs(t, w.Ack(a), ErrLost, "it was finished already")
+	w.pass(time.Hour)
+	w.nothing(t)
+	w.Push("a", "payload of a")
+	w.nothing(t) // the sender wasn't sure and pushed again
+	assert.Empty(t, w.Dead())
+}
+
+func TestWorkerVanishes(t *testing.T) {
+	w := setup("a")
+	old := w.lease(t, "a", 1)
+	w.pass(29 * time.Second)
+	w.nothing(t)
+	w.pass(time.Second)
+	assert.ErrorIs(t, w.Ack(old), ErrLost, "too late, the lease has expired")
+	fresh := w.lease(t, "a", 2)
+	assert.ErrorIs(t, w.Ack(old), ErrLost, "the first worker woke up, but the job belongs to somebody else")
+	assert.ErrorIs(t, w.Fail(old), ErrLost)
+	assert.ErrorIs(t, w.Extend(old, time.Hour), ErrLost)
+	assert.NoError(t, w.Ack(fresh))
+}
+
+func TestLongJob(t *testing.T) {
+	w := setup("a")
+	l := w.lease(t, "a", 1)
+	for range 5 {
+		w.pass(20 * time.Second)
+		require.NoError(t, w.Extend(l, 30*time.Second))
+		w.nothing(t)
+	}
+	assert.NoError(t, w.Ack(l))
+}
+
+func TestBackoffAndDeadLetters(t *testing.T) {
+	w := setup("bad", "good")
+	require.NoError(t, w.Fail(w.lease(t, "bad", 1)))
+	require.NoError(t, w.Ack(w.lease(t, "good", 1))) // others don't have to wait
+	w.pass(999 * time.Millisecond)
+	w.nothing(t)
+	w.pass(time.Millisecond)
+	require.NoError(t, w.Fail(w.lease(t, "bad", 2)))
+	w.pass(1999 * time.Millisecond)
+	w.nothing(t)
+	w.pass(time.Millisecond)
+	require.NoError(t, w.Fail(w.lease(t, "bad", 3)))
+	assert.Equal(t, []string{"bad"}, w.Dead())
+	w.pass(time.Hour)
+	w.nothing(t)
+}
+
+func TestPoison(t *testing.T) { // a job that kills every worker
+	w := setup("poison", "good")
+	for i := 1; i <= 3; i++ {
+		w.lease(t, "poison", i)
+		w.pass(30 * time.Second)
+	}
+	w.lease(t, "good", 1)
+	assert.Equal(t, []string{"poison"}, w.Dead())
+}
+-- 07_observability/observability.go --
+// observability: Your own monitoring
+//
+// Three kinds of signals tell you what a system is doing:
+//
+//	metrics   how many, how fast, how bad?   -> something is wrong
+//	traces    where does the time go?        -> it is in the stock service
+//	logs      what exactly happened there?   -> "connection refused"
+//
+// They are worth most if you can get from one to the next. So here everything has a
+// trace id.
+//
+// An average hides pain: if 98 requests take 10 ms and 2 take 5 s, the average is
+// harmless, and the 99th percentile is not.
+//
+// YOUR TASK: write the collector.
+//
+// Check it:  go run . check observability
+// Stuck?     go run . hint observability
+
+package observability
+
+import (
+	"time"
+)
+
+type Span struct {
+	Trace, ID, Parent string // Parent is "" for the request itself
+	Service, Name     string
+	Start, End        time.Time
+	Failed            bool
+}
+
+type Log struct {
+	Trace, Span string
+	Text        string
+}
+
+type Summary struct {
+	Requests, Errors int
+	P50, P99         time.Duration
+}
+
+type Collector struct {
+	Now func() time.Time
+
+	// TODO
+}
+
+// AddSpan and AddLog are called by many services at the same time, in any order.
+func (c *Collector) AddSpan(s Span) {
+	// TODO
+}
+
+func (c *Collector) AddLog(l Log) {
+	// TODO
+}
+
+// Summary describes the requests (spans without a parent) to a service that ended
+// within the window before now. The percentiles are zero if there were none.
+func (c *Collector) Summary(service string, window time.Duration) Summary {
+	// TODO
+	return Summary{}
+}
+
+// Alert reports whether a service uses up its error budget at least 10 times as fast as
+// allowed. slo is the promised share of good requests in permille: 999 means 99.9
+// percent. With less than 20 requests in the window there is never an alert.
+func (c *Collector) Alert(service string, window time.Duration, slo int) bool {
+	// TODO
+	return false
+}
+
+// Trace draws one request as a tree, with the logs below their span:
+//
+//	shop: GET /cart 120ms
+//	  stock: check 80ms FAILED
+//	    > connection refused
+//	  price: get 20ms
+//
+// Children are sorted by their start. A span whose parent is unknown is drawn like a
+// request. Logs keep the order in which they arrived. Each line ends with "\n".
+func (c *Collector) Trace(id string) string {
+	// TODO
+	return ""
+}
+-- 07_observability/observability_test.go --
+package observability
+
+import (
+	"fmt"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+)
+
+var noon = time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+
+func at(ms int) time.Time { return noon.Add(time.Duration(ms) * time.Millisecond) }
+
+func collector() *Collector {
+	return &Collector{Now: func() time.Time { return noon.Add(time.Minute) }}
+}
+
+func request(c *Collector, i, ms int, failed bool) {
+	c.AddSpan(Span{Trace: fmt.Sprint("t", i), ID: "root", Service: "shop", Name: "GET /", Start: noon, End: at(ms), Failed: failed})
+}
+
+func TestSummary(t *testing.T) {
+	c := collector()
+	for i := range 98 {
+		request(c, i, 10, i < 3)
+	}
+	request(c, 98, 5000, false)
+	request(c, 99, 5000, false)
+	c.AddSpan(Span{Trace: "t0", ID: "x", Parent: "root", Service: "shop", Start: noon, End: at(9000)}) // part of a request
+	c.AddSpan(Span{Trace: "old", ID: "root", Service: "shop", Start: noon.Add(-time.Hour), End: noon.Add(-time.Hour)})
+	c.AddSpan(Span{Trace: "b", ID: "root", Service: "blog", Start: noon, End: at(1), Failed: true})
+	assert.Equal(t, Summary{100, 3, 10 * time.Millisecond, 5 * time.Second}, c.Summary("shop", 5*time.Minute))
+	assert.Equal(t, Summary{1, 1, time.Millisecond, time.Millisecond}, c.Summary("blog", 5*time.Minute))
+	assert.Zero(t, c.Summary("nobody", time.Hour))
+}
+
+func TestAlert(t *testing.T) {
+	c := collector()
+	for i := range 19 {
+		request(c, i, 10, true)
+	}
+	assert.False(t, c.Alert("shop", time.Hour, 999), "19 requests are too few to wake somebody up")
+	c = collector()
+	for i := range 1000 {
+		request(c, i, 10, i < 9)
+	}
+	assert.False(t, c.Alert("shop", time.Hour, 999), "0.9 percent errors: 9 times the budget")
+	request(c, 1000, 10, true)
+	request(c, 1001, 10, true)
+	assert.True(t, c.Alert("shop", time.Hour, 999), "1.1 percent errors: 11 times the budget")
+	assert.False(t, c.Alert("shop", time.Hour, 990), "for a promise of 99 percent this is fine")
+}
+
+func TestTrace(t *testing.T) {
+	c := collector()
+	c.AddLog(Log{"t1", "2", "connection refused"}) // logs can be faster than spans
+	c.AddSpan(Span{"t1", "3", "1", "price", "get", at(90), at(110), false})
+	c.AddSpan(Span{"t1", "2", "1", "stock", "check", at(5), at(85), true})
+	c.AddSpan(Span{"t1", "4", "2", "db", "query", at(10), at(20), false})
+	c.AddSpan(Span{"t1", "1", "", "shop", "GET /cart", at(0), at(120), false})
+	c.AddSpan(Span{"t1", "9", "lost", "mail", "send", at(200), at(210), false})
+	c.AddSpan(Span{"t2", "1", "", "shop", "GET /", at(0), at(1), false})
+	c.AddLog(Log{"t1", "2", "giving up"})
+	c.AddLog(Log{"t2", "1", "another request"})
+	assert.Equal(t, `shop: GET /cart 120ms
+  stock: check 80ms FAILED
+    > connection refused
+    > giving up
+    db: query 10ms
+  price: get 20ms
+mail: send 10ms
+`, c.Trace("t1"))
+	assert.Empty(t, c.Trace("t3"))
+}
+
+func TestManyServices(t *testing.T) {
+	c := collector()
+	var wg sync.WaitGroup
+	for i := range 20 {
+		wg.Go(func() { request(c, i, 10, false) })
+		wg.Go(func() { c.AddLog(Log{"t1", "root", "x"}); c.Trace("t1"); c.Summary("shop", time.Hour) })
+	}
+	wg.Wait()
+	assert.Equal(t, 20, c.Summary("shop", time.Hour).Requests)
+}
+-- 08_raft_kv/node.go --
+package raftkv
+
+import "strings"
+
+type Role string
+
+const (
+	Follower  Role = "follower"
+	Candidate Role = "candidate"
+	Leader    Role = "leader"
+)
+
+// Entry is one change: "key=value".
+type Entry struct {
+	Term int
+	Cmd  string
+}
+
+type (
+	VoteReq struct {
+		Term, Candidate     int
+		LastIndex, LastTerm int // of the candidate's log
+	}
+	VoteResp struct {
+		Term    int
+		Granted bool
+	}
+	AppendReq struct {
+		Term                int
+		PrevIndex, PrevTerm int // the entry before the new ones
+		Entries             []Entry
+		Commit              int // how far the leader's log is committed
+	}
+	AppendResp struct {
+		Term int
+		OK   bool
+	}
+)
+
+// Network delivers a request, or returns false if it or the answer got lost.
+type Network interface {
+	Vote(from, to int, req VoteReq) (VoteResp, bool)
+	Append(from, to int, req AppendReq) (AppendResp, bool)
+}
+
+// Node is one machine. On a real one Term, VotedFor and Log are saved to disk before each
+// answer, and random timeouts decide when to call Campaign and Replicate.
+type Node struct {
+	ID, Size int // the nodes are numbered from 0 to Size-1
+	Net      Network
+
+	Role     Role
+	Term     int
+	VotedFor int     // in this term, or -1
+	Log      []Entry // starts with an empty entry, so real ones have the index 1, 2, ...
+	Commit   int     // everything up to this index is safe
+
+	next, match []int // of a leader: what to send to each node, and what it has
+}
+
+func NewNode(id, size int, net Network) *Node {
+	return &Node{ID: id, Size: size, Net: net, Role: Follower, VotedFor: -1, Log: []Entry{{}}}
+}
+
+func (n *Node) stepDown(term int) { n.Role, n.Term, n.VotedFor = Follower, term, -1 }
+
+// Campaign starts an election and reports whether this node has won it.
+func (n *Node) Campaign() bool {
+	n.stepDown(n.Term + 1)
+	n.Role, n.VotedFor = Candidate, n.ID
+	last := len(n.Log) - 1
+	votes := 1
+	for to := range n.Size {
+		if to == n.ID {
+			continue
+		}
+		resp, ok := n.Net.Vote(n.ID, to, VoteReq{n.Term, n.ID, last, n.Log[last].Term})
+		if ok && resp.Term > n.Term {
+			n.stepDown(resp.Term)
+			return false
+		}
+		if ok && resp.Granted {
+			votes++
+		}
+	}
+	if votes <= n.Size/2 {
+		return false
+	}
+	n.Role = Leader
+	n.next, n.match = make([]int, n.Size), make([]int, n.Size)
+	for i := range n.next {
+		n.next[i] = len(n.Log)
+	}
+	return true
+}
+
+// Replicate brings all nodes that can be reached up to date. It is also the heartbeat.
+func (n *Node) Replicate() {
+	if n.Role != Leader {
+		return
+	}
+	n.match[n.ID] = len(n.Log) - 1
+	for to := range n.Size {
+		for to != n.ID {
+			prev := n.next[to] - 1
+			req := AppendReq{n.Term, prev, n.Log[prev].Term, n.Log[prev+1:], n.Commit}
+			resp, ok := n.Net.Append(n.ID, to, req)
+			if !ok {
+				break
+			}
+			if resp.Term > n.Term {
+				n.stepDown(resp.Term)
+				return
+			}
+			if resp.OK {
+				n.match[to] = prev + len(req.Entries)
+				n.next[to] = n.match[to] + 1
+				break
+			}
+			if prev == 0 {
+				break
+			}
+			n.next[to]-- // the logs differ, try one entry earlier
+		}
+	}
+	n.Commit = CommitIndex(n.Log, n.match, n.Term, n.Commit)
+}
+
+// Put stores a value. It returns true once the change is committed.
+func (n *Node) Put(key, value string) bool {
+	if n.Role != Leader {
+		return false
+	}
+	n.Log = append(n.Log, Entry{n.Term, key + "=" + value})
+	index := len(n.Log) - 1
+	n.Replicate()
+	return n.Role == Leader && n.Commit >= index
+}
+
+// Data returns all committed values.
+func (n *Node) Data() map[string]string {
+	out := map[string]string{}
+	for _, e := range n.Log[1 : n.Commit+1] {
+		k, v, _ := strings.Cut(e.Cmd, "=")
+		out[k] = v
+	}
+	return out
+}
+-- 08_raft_kv/raft_kv.go --
+// raft_kv: The final boss: Raft
+//
+// Several machines have to agree, although any of them can fail and messages get lost.
+// Raft solves that, and etcd, and with it all of Kubernetes, is built on it:
+//
+//	1. The nodes elect a leader. Time is divided into terms, with one leader at most.
+//	2. The leader appends every change to its log and sends it to the others.
+//	3. Once a majority has an entry, it is committed: it will never get lost.
+//
+// node.go contains the active part: campaigning, sending, and the key-value store on
+// top. What is missing are the rules that keep the data safe, and they are the heart of
+// it all. If you can do this, there is not much left in Go that can scare you.
+//
+// YOUR TASK: write the three functions. The hints follow the paper.
+//
+// Check it:  go run . check raft_kv
+// Stuck?     go run . hint raft_kv
+
+package raftkv
+
+// HandleVote answers a candidate who wants to be elected.
+func (n *Node) HandleVote(req VoteReq) VoteResp {
+	// TODO
+	return VoteResp{Term: n.Term}
+}
+
+// HandleAppend takes over entries from the leader. OK is false if the term is old, or if
+// the log doesn't match at PrevIndex. The leader then tries again further back.
+func (n *Node) HandleAppend(req AppendReq) AppendResp {
+	// TODO
+	return AppendResp{Term: n.Term}
+}
+
+// CommitIndex returns up to which index the log of a leader is committed. match has one
+// number per node, the leader included: the last index that this node surely has.
+// commit is the value so far, and the result is never lower.
+func CommitIndex(log []Entry, match []int, term, commit int) int {
+	// TODO
+	return commit
+}
+-- 08_raft_kv/raft_kv_test.go --
+package raftkv
+
+import (
+	"math/rand/v2"
+	"testing"
+
+	"fmt"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// cluster is a network that you can cut.
+type cluster struct {
+	nodes []*Node
+	cut   map[int]bool // these nodes can't be reached
+	lose  func() bool
+}
+
+func newCluster(size int) *cluster {
+	c := &cluster{cut: map[int]bool{}, lose: func() bool { return false }}
+	for i := range size {
+		c.nodes = append(c.nodes, NewNode(i, size, c))
+	}
+	return c
+}
+
+func (c *cluster) Vote(from, to int, r VoteReq) (VoteResp, bool) {
+	if c.cut[from] || c.cut[to] || c.lose() {
+		return VoteResp{}, false
+	}
+	resp := c.nodes[to].HandleVote(r)
+	return resp, !c.lose()
+}
+
+func (c *cluster) Append(from, to int, r AppendReq) (AppendResp, bool) {
+	if c.cut[from] || c.cut[to] || c.lose() {
+		return AppendResp{}, false
+	}
+	r.Entries = append([]Entry(nil), r.Entries...)
+	resp := c.nodes[to].HandleAppend(r)
+	return resp, !c.lose()
+}
+
+func TestElectionAndReplication(t *testing.T) {
+	c := newCluster(3)
+	require.True(t, c.nodes[0].Campaign())
+	assert.True(t, c.nodes[0].Put("a", "1"))
+	assert.False(t, c.nodes[1].Put("a", "2"), "only the leader takes changes")
+	c.nodes[0].Replicate() // the next heartbeat tells the others what is committed
+	for _, n := range c.nodes {
+		assert.Equal(t, map[string]string{"a": "1"}, n.Data(), "node %d", n.ID)
+	}
+}
+
+func TestMinorityCantDoAnything(t *testing.T) {
+	c := newCluster(5)
+	require.True(t, c.nodes[0].Campaign())
+	c.cut[2], c.cut[3], c.cut[4] = true, true, true
+	assert.False(t, c.nodes[0].Put("a", "1"), "2 of 5 aren't a majority")
+	assert.Empty(t, c.nodes[0].Data())
+	assert.False(t, c.nodes[1].Campaign())
+	c.cut[2] = false
+	c.nodes[0].stepDown(c.nodes[1].Term)
+	require.True(t, c.nodes[0].Campaign())
+	assert.True(t, c.nodes[0].Put("b", "2"), "3 of 5 are enough")
+}
+
+func TestLeaderFails(t *testing.T) {
+	c := newCluster(3)
+	require.True(t, c.nodes[0].Campaign())
+	require.True(t, c.nodes[0].Put("a", "1"))
+	c.cut[0] = true
+	assert.False(t, c.nodes[0].Put("a", "lost"), "the old leader is alone")
+	require.True(t, c.nodes[1].Campaign())
+	assert.True(t, c.nodes[1].Put("b", "2"))
+
+	c.cut[0] = false // the old leader comes back
+	assert.False(t, c.nodes[0].Put("a", "again"), "there is a newer term")
+	assert.Equal(t, Follower, c.nodes[0].Role)
+	c.nodes[1].Replicate()
+	c.nodes[1].Replicate()
+	assert.Equal(t, map[string]string{"a": "1", "b": "2"}, c.nodes[0].Data(), "its own entries were never committed and must go")
+}
+
+func TestOneVotePerTerm(t *testing.T) {
+	n := NewNode(0, 3, nil)
+	assert.True(t, n.HandleVote(VoteReq{Term: 1, Candidate: 1}).Granted)
+	assert.True(t, n.HandleVote(VoteReq{Term: 1, Candidate: 1}).Granted, "the answer got lost, and the same candidate asks again")
+	assert.False(t, n.HandleVote(VoteReq{Term: 1, Candidate: 2}).Granted, "two leaders in one term")
+	assert.True(t, n.HandleVote(VoteReq{Term: 2, Candidate: 2}).Granted)
+	resp := n.HandleVote(VoteReq{Term: 1, Candidate: 1})
+	assert.False(t, resp.Granted)
+	assert.Equal(t, 2, resp.Term, "tell old candidates the new term")
+}
+
+func TestVoteOnlyForCompleteLogs(t *testing.T) {
+	n := NewNode(0, 3, nil)
+	n.Term, n.Log = 3, []Entry{{}, {1, "a=1"}, {3, "b=2"}}
+	assert.False(t, n.HandleVote(VoteReq{Term: 4, Candidate: 1, LastIndex: 5, LastTerm: 2}).Granted, "long, but old")
+	assert.False(t, n.HandleVote(VoteReq{Term: 5, Candidate: 1, LastIndex: 1, LastTerm: 3}).Granted, "too short")
+	assert.True(t, n.HandleVote(VoteReq{Term: 6, Candidate: 1, LastIndex: 2, LastTerm: 3}).Granted)
+}
+
+func TestAppendRules(t *testing.T) {
+	n := NewNode(0, 3, nil)
+	entries := []Entry{{1, "a=1"}, {1, "b=2"}, {1, "c=3"}}
+	require.True(t, n.HandleAppend(AppendReq{Term: 1, Entries: entries, Commit: 1}).OK)
+	assert.Equal(t, 1, n.Commit)
+	require.True(t, n.HandleAppend(AppendReq{Term: 1, Entries: entries[:1], Commit: 1}).OK)
+	assert.Len(t, n.Log, 4, "a late message with fewer entries must not delete the newer ones")
+	assert.False(t, n.HandleAppend(AppendReq{Term: 1, PrevIndex: 9, PrevTerm: 1}).OK, "there is a gap")
+	assert.False(t, n.HandleAppend(AppendReq{Term: 2, PrevIndex: 3, PrevTerm: 2}).OK, "another term at this index")
+	assert.False(t, n.HandleAppend(AppendReq{Term: 1}).OK, "an old leader")
+	require.True(t, n.HandleAppend(AppendReq{Term: 2, PrevIndex: 1, PrevTerm: 1, Entries: []Entry{{2, "x=9"}}, Commit: 99}).OK)
+	assert.Equal(t, []Entry{{}, {1, "a=1"}, {2, "x=9"}}, n.Log, "from the first difference on, the leader is right")
+	assert.Equal(t, 2, n.Commit, "not more than what we have from this leader")
+	require.True(t, n.HandleAppend(AppendReq{Term: 2, PrevIndex: 1, PrevTerm: 1, Commit: 1}).OK)
+	assert.Equal(t, 2, n.Commit, "committed is committed")
+}
+
+func TestCommitIndex(t *testing.T) {
+	log := []Entry{{}, {1, "a"}, {1, "b"}, {3, "c"}, {3, "d"}}
+	assert.Equal(t, 3, CommitIndex(log, []int{4, 3, 3, 0, 0}, 3, 0))
+	assert.Equal(t, 0, CommitIndex(log, []int{4, 2, 2, 0, 0}, 3, 0), "index 2 is from term 1. A later leader could still remove it")
+	assert.Equal(t, 3, CommitIndex(log, []int{4, 0, 0, 0, 0}, 3, 3), "never back")
+	assert.Equal(t, 4, CommitIndex(log, []int{4, 4, 4, 4}, 3, 0))
+	assert.Equal(t, 3, CommitIndex(log, []int{4, 4, 3, 3}, 3, 0), "2 of 4 aren't a majority")
+}
+
+// TestChaos cuts nodes, loses messages and starts elections at random. Whatever was
+// confirmed once must never change or disappear.
+func TestChaos(t *testing.T) {
+	for seed := range uint64(200) {
+		rng := rand.New(rand.NewPCG(seed, 1))
+		c := newCluster(5)
+		c.lose = func() bool { return rng.IntN(10) == 0 }
+		committed := map[int]Entry{}
+		for step := range 300 {
+			n := c.nodes[rng.IntN(5)]
+			switch rng.IntN(10) {
+			case 0:
+				c.cut[n.ID] = !c.cut[n.ID]
+			case 1:
+				n.Campaign()
+			case 2, 3:
+				n.Replicate()
+			default:
+				n.Put("k", fmt.Sprint(step))
+			}
+			for _, n := range c.nodes {
+				for i := 1; i <= n.Commit; i++ {
+					if old, ok := committed[i]; ok && old != n.Log[i] {
+						t.Fatalf("seed %d, step %d: entry %d was committed as %v, but node %d has %v", seed, step, i, old, n.ID, n.Log[i])
+					}
+					committed[i] = n.Log[i]
+				}
+			}
+		}
+		if seed == 0 && len(committed) == 0 {
+			t.Fatal("nothing was ever committed")
+		}
+	}
+}

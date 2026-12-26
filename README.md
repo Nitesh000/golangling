@@ -103,7 +103,7 @@ Tired of typing `go run .`? Run `go install .` once and use `golangling check` i
 The chapters build on each other, so the best route is from top to bottom. You can jump anywhere if you know the basics.
 
 <!-- course:begin -->
-**190 exercises in 29 chapters.**
+**210 exercises in 31 chapters.**
 
 ### Foundations
 
@@ -167,7 +167,9 @@ The chapters build on each other, so the best route is from top to bottom. You c
 | 26 | [Design patterns in Go](exercises/26_patterns) | 4 | functional options, repository pattern, decorator pattern, finite state machine |
 | 27 | [Software architecture](exercises/27_architecture) | 6 | SOLID, domain-driven design, event-driven architecture, API versioning, backward compatibility, code review |
 | 28 | [Production readiness](exercises/28_production) | 6 | graceful shutdown, exponential backoff, token bucket, circuit breaker, prometheus/client_golang, idempotency keys |
-| 29 | [Capstone projects](exercises/31_capstones) | 4 | API design, write-ahead log, worker pool, reverse proxy |
+| 29 | [Ship it](exercises/29_delivery) | 8 | Docker, liveness and readiness, Kubernetes deployments, CI/CD, secrets management, OpenTelemetry, canary releases, disaster recovery |
+| 30 | [Distributed systems](exercises/30_distributed) | 8 | consistent hashing, transactional outbox, at-least-once delivery, sagas, quorums, logical clocks, leader election, API gateway |
+| 31 | [Capstone projects](exercises/31_capstones) | 8 | API design, write-ahead log, worker pool, reverse proxy, TCP servers, visibility timeouts, metrics, consensus |
 
 <!-- course:end -->
 

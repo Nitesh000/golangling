@@ -1,0 +1,27 @@
+# ci1: A robot that checks everything
+#
+# Continuous integration: each change is built and tested by a machine, before it
+# reaches the main branch. "It works on my computer" doesn't count any more. On
+# GitHub this file would be .github/workflows/ci.yaml.
+#
+# YOUR TASK: complete the workflow.
+#   1. It also has to run for pull requests.
+#   2. The token of the workflow may only read: contents: read.
+#   3. Install the Go version from go.mod, with actions/setup-go.
+#   4. Check the formatting with gofmt, then run go vet.
+#   5. Run all tests with the race detector.
+#   6. Look for known security holes with govulncheck.
+#
+# Check it:  go run . check ci1
+# Stuck?     go run . hint ci1
+
+name: CI
+on:
+  push:
+    branches: [main]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: go build ./...

@@ -1,0 +1,139 @@
+id = "30_distributed"
+title = "Distributed systems"
+part = "Industry expert"
+summary = 'Messages get lost, arrive twice, or in the wrong order, and clocks disagree. These are the patterns behind microservices and distributed databases.'
+
+[[exercise]]
+id = "consistent_hash"
+dir = "01_consistent_hash"
+title = "Who stores what?"
+kind = "complete"
+mode = "test"
+level = 4
+edit = ["consistent_hash.go"]
+concepts = ["consistent hashing", "virtual nodes", "sharding", "rebalancing"]
+docs = ["https://en.wikipedia.org/wiki/Consistent_hashing"]
+hints = [
+  'Give each server 200 points on the ring: `hash(fmt.Sprintf("%s#%d", server, i))`. Keep the points in a sorted slice, together with the name of their server.',
+  '''A key belongs to the first point that isn't smaller than its hash: `sort.Search(len(points), func(i int) bool { return points[i].hash >= h })`. Behind the last point the ring starts again at 0.''',
+  'fnv mixes similar texts badly. Take the first 8 bytes of sha256 instead: `binary.BigEndian.Uint64(sum[:8])`.',
+]
+
+[[exercise]]
+id = "outbox"
+dir = "02_outbox"
+title = "Save and tell, or neither"
+kind = "complete"
+mode = "test"
+level = 4
+edit = ["outbox.go"]
+concepts = ["transactional outbox", "dual writes", "at-least-once delivery", "event-driven microservices"]
+docs = ["https://microservices.io/patterns/data/transactional-outbox.html"]
+hints = [
+  'Place: one transaction with two INSERTs, one into orders and one into outbox. Either both rows exist afterwards, or none.',
+  'Relay: read the unsent rows ordered by id, and close the rows before you go on, because there is just one connection. Then for each: publish, and mark it as sent with `UPDATE outbox SET sent = 1 WHERE id = ?`.',
+  'Publish first, then mark. The other way round an event is lost if the program dies in between. This way it is sent twice, and the receiver has to cope with that (see the next exercise).',
+  'Stop at the first error, or later events overtake earlier ones.',
+]
+
+[[exercise]]
+id = "exactly_once"
+dir = "03_exactly_once"
+title = "Bug hunt: charged twice"
+kind = "debug"
+mode = "test"
+level = 4
+race = true
+edit = ["exactly_once.go"]
+concepts = ["at-least-once delivery", "deduplication", "idempotent consumers", "message ordering"]
+docs = ["https://microservices.io/patterns/communication-style/idempotent-consumer.html"]
+hints = [
+  '''Checking and remembering an id are two steps. If they aren't under one lock, two copies of a message can both get through.''',
+  'Remember an id only once the message was handled SUCCESSFULLY. If the first attempt fails, the broker sends it again, and then it has to work.',
+  'Put the lock around the whole of Handle: check, charge, remember. That is simple and right. (With a database you would insert the id and do the work in one transaction.)',
+  '''The second bug is about order: "price is 12" (version 2) can arrive before "price is 10" (version 1). Keep the version per product, and ignore everything that isn't newer.''',
+]
+
+[[exercise]]
+id = "sagas"
+dir = "04_sagas"
+title = "Undo across services"
+kind = "complete"
+mode = "test"
+level = 4
+edit = ["sagas.go"]
+concepts = ["sagas", "compensating actions", "distributed transactions", "microservices"]
+docs = ["https://microservices.io/patterns/data/saga.html"]
+hints = [
+  '''Remember which steps have succeeded. When one fails, walk through these BACKWARDS and call Undo. The failed step itself isn't undone.''',
+  'Undo must also run if ctx was cancelled, so give it `context.WithoutCancel(ctx)`.',
+  '''An undo that fails is tried again, three times in total. If it still doesn't work, note the error and go on with the others. At the end `errors.Join(err, undoErrs...)`.''',
+]
+
+[[exercise]]
+id = "quorums"
+dir = "05_quorums"
+title = "Ask more than one"
+kind = "complete"
+mode = "test"
+level = 4
+race = true
+edit = ["quorums.go"]
+concepts = ["quorums", "replication", "CAP", "last write wins", "read repair"]
+docs = ["https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf"]
+hints = [
+  'With N = 3 copies, write to W = 2 and read from R = 2. Because W + R > N, each read meets at least one copy with the newest value.',
+  'Put: send to ALL replicas at the same time and count the successes. Fewer than W is ErrNoQuorum.',
+  'Get: ask all, and take the value with the highest version. Then write it to those that answered with an older one. That is read repair.',
+  'Collect the answers in a slice with one place per replica, `answers[i] = ...`. Then you need no lock.',
+]
+
+[[exercise]]
+id = "vector_clocks"
+dir = "06_vector_clocks"
+title = "What time is it?"
+kind = "complete"
+mode = "test"
+level = 4
+edit = ["vector_clocks.go"]
+concepts = ["logical clocks", "vector clocks", "causality", "concurrent updates"]
+docs = ["https://en.wikipedia.org/wiki/Vector_clock", "https://lamport.azurewebsites.net/pubs/time-clocks.pdf"]
+hints = [
+  'Tick raises your own number. Merge takes the higher number for each node, and after receiving a message you also tick once.',
+  'Compare: look at all nodes that appear in a or b. A missing one counts as 0, and that is what Go maps return anyway.',
+  'If a is lower somewhere and nowhere higher, a happened before b. If it is lower in one place and higher in another, neither knew about the other: Concurrent.',
+]
+
+[[exercise]]
+id = "leader_lease"
+dir = "07_leader_lease"
+title = "There can be only one"
+kind = "complete"
+mode = "test"
+level = 4
+edit = ["leader_lease.go"]
+concepts = ["leader election", "leases", "fencing tokens", "split brain"]
+docs = ["https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html"]
+hints = [
+  'Acquire: if nobody holds the lease, or it has expired, the candidate gets it, with a token that is one higher than the last one. The current holder just extends its lease and keeps its token.',
+  'The token must keep growing, even after Release. So Release only ends the lease and leaves the counter alone.',
+  'Store.Write: remember the highest token you have ever seen. A lower one comes from a leader who slept through the end of its lease: ErrStale.',
+]
+
+[[exercise]]
+id = "aggregator"
+dir = "08_aggregator"
+title = "Checkpoint: one page, five services"
+kind = "project"
+mode = "test"
+level = 4
+race = true
+edit = ["aggregator.go"]
+concepts = ["API gateway", "fan-out", "graceful degradation", "timeouts", "stale caches"]
+docs = ["https://microservices.io/patterns/apigateway.html", "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"]
+hints = [
+  'Start one goroutine per service, all under the same `context.WithTimeout(ctx, g.Timeout)`. Each writes into its own place of a slice.',
+  'The result of a goroutine can come after the timeout. So let each one send into a buffered channel, and collect in a select with ctx.Done().',
+  '''If a service fails or is too slow: use the last good answer if there is one (Stale: true). If there isn't one either, a Required service makes the whole page fail, and an optional one is just missing.''',
+  'The cache of the last good answers is shared by all requests, so it needs a mutex.',
+]

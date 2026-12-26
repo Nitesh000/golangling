@@ -1,0 +1,47 @@
+# k8s1: Kubernetes: repair the deployment
+#
+# Kubernetes keeps your program running: you describe what you want, and it does
+# what is necessary to get there. The most important words:
+#
+#	Pod         one running copy of your program
+#	Deployment  "I want 3 of these Pods", and how to replace them by new ones
+#	Service     one address for all of them
+#	Secret      passwords and keys
+#
+# This deployment doesn't even start. When it does, each update causes an outage,
+# and one leak can take the whole machine down.
+#
+# YOUR TASK: repair it.
+#   1. The selector has to match the Pods.
+#   2. At least 2 replicas, and none may be missing during an update.
+#   3. An image with a version instead of latest.
+#   4. livenessProbe on /livez and readinessProbe on /readyz, port 8080.
+#   5. requests and limits for memory, requests for cpu, and GOMEMLIMIT.
+#   6. DB_PASSWORD comes from the Secret "shop", key "db-password".
+#   7. The program must not run as root.
+#
+# Check it:  go run . check k8s1
+# Stuck?     go run . hint k8s1
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: shop
+  template:
+    metadata:
+      labels:
+        app: web-shop
+    spec:
+      containers:
+        - name: shop
+          image: ghcr.io/gophers/shop:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DB_PASSWORD
+              value: carrot123
