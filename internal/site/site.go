@@ -69,7 +69,7 @@ var questions = []question{
 	{"Do I have to use a special editor?", "No. You clone the repository and work in the editor you like: VS Code, GoLand, Vim, Zed or anything else. Golangling watches the files and checks them when you save."},
 	{"What do I need to install?", "Only Go and Git. Databases, Redis and gRPC run in memory inside the tests, so there is nothing else to set up."},
 	{"What if I get stuck?", "Every exercise has several hints that go from a nudge to nearly the answer, and a complete solution with comments. Compiler errors are explained in plain English."},
-	{"Which packages will I learn?", "testify, go-cmp, uuid, decimal, lo, errgroup, singleflight, cobra, viper, validator, zap, cron, chi, gin, bcrypt, JWT, gorilla/websocket, sqlx, GORM, go-redis, gRPC, x/time/rate and Prometheus."},
+	{"Which packages will I learn?", "testify, go-cmp, uuid, decimal, lo, errgroup, singleflight, cobra, viper, validator, zap, cron, chi, gin, bcrypt, JWT, gorilla/websocket, sqlx, GORM, go-redis, pgx, sqlc, golang-migrate, fsnotify, gRPC, x/time/rate, Prometheus and OpenTelemetry."},
 	{"Is it free?", "Yes. The whole course is on GitHub, and you can work offline once the packages are downloaded."},
 }
 
@@ -108,7 +108,7 @@ func Build(c *course.Course, dir, base string) error {
 	index := common
 	index.Root = "."
 	index.Title = "Golangling: learn Go by fixing small programs"
-	index.Description = fmt.Sprintf("Free Go course with %d hands-on exercises, from Hello World to gin, GORM, Redis, gRPC and production patterns. Work in your own editor, with instant feedback and hints.", len(c.All))
+	index.Description = fmt.Sprintf("Free Go course with %d hands-on exercises, from Hello World to gin, Postgres, gRPC, Go internals and Raft. Work in your own editor, with instant feedback and hints.", len(c.All))
 	index.JSONLD, err = courseData(index)
 	if err != nil {
 		return err
@@ -200,7 +200,7 @@ func introduction(c *course.Course, e *course.Exercise) (template.HTML, error) {
 			head = commentMark.ReplaceAllString(h, "")
 		}
 	}
-	_, head, _ = strings.Cut(head, "\n")             // the title is shown separately
+	_, head, _ = strings.Cut(head, "\n")          // the title is shown separately
 	head, _, _ = strings.Cut(head, "\nCheck it:") // so are the commands
 	doc := new(comment.Parser).Parse(head)
 	pr := &comment.Printer{HeadingLevel: 4}

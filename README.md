@@ -19,7 +19,7 @@
 
 </div>
 
-Golangling is a set of small Go programs that are broken, unfinished or slow. You repair them in the editor you already use, and golangling checks your work every time you save. It starts at "what is a variable" and ends with a load balancer, by way of the packages Go teams use at work.
+Golangling is a set of small Go programs that are broken, unfinished or slow. You repair them in the editor you already use, and golangling checks your work every time you save. It starts at "what is a variable" and ends with a key-value store that survives failing machines, by way of the packages Go teams use at work.
 
 ![The golangling dashboard: chapters with progress bars on the left, details of the selected exercise on the right](assets/dashboard.png)
 
@@ -177,13 +177,13 @@ The chapters build on each other, so the best route is from top to bottom. You c
 
 | For | Packages |
 |---|---|
-| Testing | [testify](https://github.com/stretchr/testify), [go-cmp](https://github.com/google/go-cmp) |
-| Everyday tools | [uuid](https://github.com/google/uuid), [decimal](https://github.com/shopspring/decimal), [lo](https://github.com/samber/lo) |
+| Testing | [testify](https://github.com/stretchr/testify) with its mocks, [go-cmp](https://github.com/google/go-cmp), [pgxmock](https://github.com/pashagolub/pgxmock) |
+| Everyday tools | [uuid](https://github.com/google/uuid), [decimal](https://github.com/shopspring/decimal), [lo](https://github.com/samber/lo), [fsnotify](https://github.com/fsnotify/fsnotify) |
 | Concurrency | [errgroup](https://pkg.go.dev/golang.org/x/sync/errgroup), [singleflight](https://pkg.go.dev/golang.org/x/sync/singleflight), [x/time/rate](https://pkg.go.dev/golang.org/x/time/rate) |
 | Command-line tools and config | [cobra](https://github.com/spf13/cobra), [viper](https://github.com/spf13/viper), [validator](https://github.com/go-playground/validator), [cron](https://github.com/robfig/cron) |
 | Web | [chi](https://github.com/go-chi/chi), [gin](https://github.com/gin-gonic/gin), [gorilla/websocket](https://github.com/gorilla/websocket), [golang-jwt](https://github.com/golang-jwt/jwt), [bcrypt](https://pkg.go.dev/golang.org/x/crypto/bcrypt) |
-| Data | `database/sql`, [sqlx](https://github.com/jmoiron/sqlx), [GORM](https://gorm.io), [go-redis](https://github.com/redis/go-redis) |
-| Services | [gRPC](https://grpc.io/docs/languages/go/), [zap](https://github.com/uber-go/zap), [Prometheus](https://github.com/prometheus/client_golang) |
+| Data | `database/sql`, [sqlx](https://github.com/jmoiron/sqlx), [GORM](https://gorm.io), [go-redis](https://github.com/redis/go-redis), [pgx](https://github.com/jackc/pgx), [golang-migrate](https://github.com/golang-migrate/migrate), code in the style of [sqlc](https://sqlc.dev) |
+| Services | [gRPC](https://grpc.io/docs/languages/go/), [zap](https://github.com/uber-go/zap), [Prometheus](https://github.com/prometheus/client_golang), [OpenTelemetry](https://opentelemetry.io/docs/languages/go/) |
 
 Databases and servers run in memory inside the tests, so everything works offline once the packages are downloaded.
 
