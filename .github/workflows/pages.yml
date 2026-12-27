@@ -7,7 +7,7 @@ on:
   # With the source "Deploy from a branch" GitHub also publishes the README as a
   # website, and the last one wins. So publish ours again after that.
   workflow_run:
-    workflows: [pages build and deployment]
+    workflows: [pages-build-deployment]
     types: [completed]
   workflow_dispatch:
 permissions:
