@@ -1,7 +1,7 @@
 id = "18_databases"
 title = "Databases & caching"
 part = "Popular packages"
-summary = 'database/sql, sqlx, GORM and Redis. Everything runs in memory, so there is nothing to install.'
+summary = 'database/sql, sqlx, GORM and Redis. The SQL exercises talk to a real Postgres, which golangling starts for you in Docker.'
 
 [[exercise]]
 id = "sql1"
@@ -10,12 +10,13 @@ title = "database/sql: the basics"
 kind = "complete"
 mode = "test"
 level = 3
+database = true
 edit = ["sql1.go"]
 concepts = ["database/sql", "Exec", "Query", "QueryRow", "sql.ErrNoRows"]
 docs = ["https://go.dev/doc/tutorial/database-access", "https://pkg.go.dev/database/sql"]
 hints = [
-  'Always pass values separately: `db.ExecContext(ctx, "INSERT INTO books (title, year) VALUES (?, ?)", title, year)`. The result knows LastInsertId().',
-  'One row: `err := db.QueryRowContext(ctx, "SELECT ... WHERE id = ?", id).Scan(&b.ID, &b.Title, &b.Year)`. Nothing found gives sql.ErrNoRows: translate it to ErrNotFound.',
+  'Always pass values separately: `db.QueryRowContext(ctx, "INSERT INTO books (title, year) VALUES ($1, $2) RETURNING id", title, year)`. Postgres sends back the new id as a row, so Scan it.',
+  'One row: `err := db.QueryRowContext(ctx, "SELECT ... WHERE id = $1", id).Scan(&b.ID, &b.Title, &b.Year)`. Nothing found gives sql.ErrNoRows: translate it to ErrNotFound.',
   'Many rows: `rows, err := db.QueryContext(...)`, `defer rows.Close()`, `for rows.Next() { rows.Scan(...) }`, and at the end check `rows.Err()`.',
   'Update: `n, err := res.RowsAffected()` tells you whether the id existed at all.',
 ]
@@ -27,13 +28,14 @@ title = "Bug hunt: the open back door"
 kind = "debug"
 mode = "test"
 level = 2
+database = true
 edit = ["sql_injection.go"]
 concepts = ["SQL injection", "placeholders", "allow-lists", "LIKE"]
 docs = ["https://go.dev/doc/database/sql-injection"]
 hints = [
-  'Whenever input becomes part of the SQL text, the user can write SQL. Values belong in placeholders: `WHERE name = ? AND password = ?`.',
+  'Whenever input becomes part of the SQL text, the user can write SQL. Values belong in placeholders: `WHERE name = $1 AND password = $2`.',
   'A placeholder stands for a value, not for a column name. For sorting, check the input against a fixed list and fall back to name.',
-  'For Search, the `%` signs go into the value: `LIKE ?` with `"%" + term + "%"`.',
+  'For Search, the `%` signs go into the value: `LIKE $1` with `"%" + term + "%"`.',
 ]
 
 [[exercise]]
@@ -43,13 +45,14 @@ title = "All or nothing"
 kind = "complete"
 mode = "test"
 level = 3
+database = true
 edit = ["transactions.go"]
 concepts = ["transactions", "rollback", "atomic updates"]
 docs = ["https://go.dev/doc/database/execute-transactions"]
 hints = [
   '`tx, err := db.BeginTx(ctx, nil)` and right after it `defer tx.Rollback()`. After a successful Commit, Rollback does nothing, so the defer is always safe.',
   'Inside the transaction use tx for everything, never db.',
-  '''Take the money with a condition: `UPDATE accounts SET balance = balance - ? WHERE name = ? AND balance >= ?`. If no row was affected, there wasn't enough money (or no such account).''',
+  '''Take the money with a condition: `UPDATE accounts SET balance = balance - $1 WHERE name = $2 AND balance >= $1`. If no row was affected, there wasn't enough money (or no such account).''',
   '''Check RowsAffected for the receiver too. If they don't exist, return an error and let the deferred Rollback undo the first step. The last line is `return tx.Commit()`.''',
 ]
 
@@ -60,13 +63,14 @@ title = "sqlx: less typing"
 kind = "refactor"
 mode = "test"
 level = 2
+database = true
 edit = ["sqlx1.go"]
 concepts = ["jmoiron/sqlx", "StructScan", "named queries", "IN clauses"]
 docs = ["https://pkg.go.dev/github.com/jmoiron/sqlx", "https://jmoiron.github.io/sqlx/"]
 hints = [
   'sqlx fills structs by their `db:"unit_price"` tags. `db.Select(&list, query, args...)` for many rows, `db.Get(&one, query, args...)` for one.',
   '`db.NamedExec("INSERT INTO products (name, unit_price) VALUES (:name, :unit_price)", p)` takes the values from the struct. It even accepts a slice and inserts all of them.',
-  'Lists: `query, args, err := sqlx.In("... WHERE id IN (?)", ids)` creates one placeholder per element. It returns an error for an empty list, so handle that first.',
+  'Lists: `query, args, err := sqlx.In("... WHERE id IN (?)", ids)` creates one placeholder per element. It returns an error for an empty list, so handle that first. Postgres wants $1 instead of ?, and `db.Rebind(query)` translates.',
 ]
 
 [[exercise]]
@@ -76,6 +80,7 @@ title = "GORM: objects instead of rows"
 kind = "complete"
 mode = "test"
 level = 3
+database = true
 edit = ["gorm1.go"]
 concepts = ["GORM", "models", "associations", "Preload", "N+1 queries"]
 docs = ["https://gorm.io/docs/", "https://gorm.io/docs/preload.html"]
@@ -109,6 +114,7 @@ title = "Checkpoint: evolving a schema"
 kind = "project"
 mode = "test"
 level = 4
+database = true
 edit = ["migrations.go"]
 concepts = ["schema migrations", "embed", "io/fs", "transactions"]
 docs = ["https://pkg.go.dev/embed", "https://github.com/golang-migrate/migrate"]
@@ -116,5 +122,5 @@ hints = [
   'Create the bookkeeping table first: `CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)`.',
   '`fs.Glob(files, "*.sql")` returns the names in sorted order. Skip the ones that are already in schema_migrations.',
   'Run each migration in its own transaction, together with the INSERT into schema_migrations. Then a broken file leaves no trace, and earlier files stay applied.',
-  'With a single connection, a query on db while a transaction is open would block forever. Look the name up before you begin the transaction, or do it inside with tx.',
+  'Inside a transaction use tx for everything. After an error Postgres refuses all further commands of that transaction, so just return and let the deferred Rollback clean up.',
 ]

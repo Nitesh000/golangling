@@ -19,7 +19,7 @@ func Insert(db *sqlx.DB, products []Product) error {
 // Cheaper returns the products below max, cheapest first.
 func Cheaper(db *sqlx.DB, max int) ([]Product, error) {
 	var out []Product
-	err := db.Select(&out, `SELECT id, name, unit_price FROM products WHERE unit_price < ? ORDER BY unit_price`, max)
+	err := db.Select(&out, `SELECT id, name, unit_price FROM products WHERE unit_price < $1 ORDER BY unit_price`, max)
 	return out, err
 }
 

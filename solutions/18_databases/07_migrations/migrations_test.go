@@ -2,14 +2,14 @@ package migrations
 
 import (
 	"context"
-	"database/sql"
 	"testing"
 	"testing/fstest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	_ "modernc.org/sqlite"
+
+	"github.com/Nitesh000/golangling/internal/pgtest"
 )
 
 func file(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
@@ -17,10 +17,7 @@ func file(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
 func TestMigrate(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	db, err := sql.Open("sqlite", ":memory:")
-	require.NoError(t, err)
-	db.SetMaxOpenConns(1)
-	defer db.Close()
+	db := pgtest.Open(t)
 
 	files := fstest.MapFS{
 		"002_age.sql":   file(`ALTER TABLE users ADD COLUMN age INTEGER`),
@@ -43,7 +40,7 @@ func TestMigrate(t *testing.T) {
 	assert.Equal(t, []string{"003_city.sql"}, got)
 
 	tables := func(name string) (n int) {
-		require.NoError(t, db.QueryRowContext(ctx, `SELECT count(*) FROM sqlite_master WHERE name = ?`, name).Scan(&n))
+		require.NoError(t, db.QueryRowContext(ctx, `SELECT count(*) FROM pg_tables WHERE schemaname = current_schema() AND tablename = $1`, name).Scan(&n))
 		return
 	}
 	assert.Zero(t, tables("half"), "the failed migration left something behind")

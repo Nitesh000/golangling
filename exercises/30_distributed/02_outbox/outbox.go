@@ -10,8 +10,8 @@
 //
 // YOUR TASK: write Place and Relay. The tables are
 //
-//	orders(id INTEGER PRIMARY KEY, product TEXT NOT NULL)
-//	outbox(id INTEGER PRIMARY KEY, event TEXT NOT NULL, sent INTEGER DEFAULT 0)
+//	orders(id BIGINT GENERATED ALWAYS AS IDENTITY, product TEXT NOT NULL)
+//	outbox(id BIGINT GENERATED ALWAYS AS IDENTITY, event TEXT NOT NULL, sent BOOLEAN DEFAULT false)
 //
 // Check it:  go run . check outbox
 // Stuck?     go run . hint outbox

@@ -17,7 +17,6 @@
 package golangmigrate
 
 import (
-	"database/sql"
 	"embed"
 
 	_ "github.com/golang-migrate/migrate/v4"
@@ -27,14 +26,14 @@ import (
 var files embed.FS
 
 // Up brings the database to the newest version. If it is there already, that is
-// not an error.
-func Up(db *sql.DB) error {
+// not an error. url looks like "postgres://user:password@localhost/shop".
+func Up(url string) error {
 	// TODO
 	return nil
 }
 
 // Undo takes back the last step.
-func Undo(db *sql.DB) error {
+func Undo(url string) error {
 	// TODO
 	return nil
 }

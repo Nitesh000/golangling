@@ -5,7 +5,7 @@
 // not when a customer clicks. You write query.sql:
 //
 //	-- name: GetAccount :one
-//	SELECT id, owner, balance FROM accounts WHERE id = ?;
+//	SELECT id, owner, balance FROM accounts WHERE id = $1;
 //
 // and `sqlc generate` writes db.go and query.sql.go. They are in this folder,
 // have a look at them.

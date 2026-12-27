@@ -18,14 +18,14 @@ type Page struct {
 
 func Load(ctx context.Context, db *sql.DB, id int) (Page, error) {
 	p := Page{ID: id}
-	err := db.QueryRowContext(ctx, `SELECT text, version FROM pages WHERE id = ?`, id).Scan(&p.Text, &p.Version)
+	err := db.QueryRowContext(ctx, `SELECT text, version FROM pages WHERE id = $1`, id).Scan(&p.Text, &p.Version)
 	return p, err
 }
 
 // Save stores p.Text and raises the version by one. If the page has another
 // version than p.Version by now, it changes nothing and returns ErrConflict.
 func Save(ctx context.Context, db *sql.DB, p Page) error {
-	res, err := db.ExecContext(ctx, `UPDATE pages SET text = ?, version = version + 1 WHERE id = ? AND version = ?`,
+	res, err := db.ExecContext(ctx, `UPDATE pages SET text = $1, version = version + 1 WHERE id = $2 AND version = $3`,
 		p.Text, p.ID, p.Version)
 	if err != nil {
 		return err

@@ -216,7 +216,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.solvedNow = true
 			}
 		} else if !m.s.Solved(m.ex.ID) && m.c.Touched(m.ex) {
-			m.s.Get(m.ex.ID).Attempts++
+			if msg.res.Status != check.NoDatabase {
+				m.s.Get(m.ex.ID).Attempts++
+			}
 		}
 		m.save()
 	case edited:
@@ -622,6 +624,9 @@ func (m *model) viewWork() string {
 
 func (m *model) resultPane(width int) string {
 	if m.res == nil {
+		if m.ex.Database {
+			return ui.Dim.Render("First check. This exercise uses Postgres in Docker, which golangling starts for you. The first time it is downloaded (about 125 MB), so this can take a few minutes.")
+		}
 		return ui.Dim.Render("First check. New packages may need to be downloaded and compiled, so this can take a moment.")
 	}
 	out := ui.Result(m.res, m.c.Root, width)

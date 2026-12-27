@@ -10,7 +10,7 @@ import (
 // (You know from the bcrypt exercise that real passwords must be hashed.)
 func Login(db *sql.DB, name, password string) (bool, error) {
 	var n int
-	err := db.QueryRow(`SELECT count(*) FROM users WHERE name = ? AND password = ?`, name, password).Scan(&n)
+	err := db.QueryRow(`SELECT count(*) FROM users WHERE name = $1 AND password = $2`, name, password).Scan(&n)
 	return n > 0, err
 }
 
@@ -22,7 +22,7 @@ func Search(db *sql.DB, term, sortBy string) ([]string, error) {
 		order = "age"
 	}
 	// order is one of our own two constants, never the user's text.
-	rows, err := db.Query(`SELECT name FROM users WHERE name LIKE ? ORDER BY `+order, "%"+term+"%")
+	rows, err := db.Query(`SELECT name FROM users WHERE name LIKE $1 ORDER BY `+order, "%"+term+"%")
 	if err != nil {
 		return nil, err
 	}

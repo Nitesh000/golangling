@@ -6,15 +6,13 @@ import (
 	"github.com/jmoiron/sqlx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	_ "modernc.org/sqlite"
+
+	"github.com/Nitesh000/golangling/internal/pgtest"
 )
 
 func TestProducts(t *testing.T) {
-	db, err := sqlx.Open("sqlite", ":memory:")
-	require.NoError(t, err)
-	db.SetMaxOpenConns(1)
-	defer db.Close()
-	db.MustExec(`CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, unit_price INTEGER)`)
+	db := sqlx.NewDb(pgtest.Open(t), "pgx")
+	db.MustExec(`CREATE TABLE products (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, name TEXT, unit_price INTEGER)`)
 
 	require.NoError(t, Insert(db, []Product{{Name: "tea", UnitPrice: 300}, {Name: "cake", UnitPrice: 450}, {Name: "water", UnitPrice: 100}}))
 	got, err := Cheaper(db, 400)

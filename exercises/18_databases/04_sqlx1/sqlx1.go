@@ -4,7 +4,7 @@
 //
 // YOUR TASK: add the tags and write the functions. The table is
 //
-//	products(id INTEGER PRIMARY KEY, name TEXT, unit_price INTEGER)
+//	products(id BIGINT GENERATED ALWAYS AS IDENTITY, name TEXT, unit_price INTEGER)
 //
 // Check it:  go run . check sqlx1
 // Stuck?     go run . hint sqlx1

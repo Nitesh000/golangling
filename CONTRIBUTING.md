@@ -24,7 +24,8 @@ The quickest way to add one is to copy an exercise of the same kind and change i
 - It teaches one idea, and it only needs what earlier chapters explained.
 - Its failure messages tell the learner what was expected and what happened.
 - The exercise file never gives the answer away. Hints go from a nudge to nearly the solution.
-- It needs no network, no Docker and no C compiler.
+- It needs no network and no C compiler.
+- It needs Docker only if it is about SQL. Then set `database = true` in the TOML file and call `pgtest.Open(t)` in the test, which gives you an empty Postgres database.
 
 ## Before you open a pull request
 
@@ -35,7 +36,7 @@ go vet . ./internal/...
 go test ./internal/...
 ```
 
-`dev snapshot` stores the exercises as they are on disk, so make sure they are **unsolved** first. `dev verify` without a filter checks the whole course.
+`dev snapshot` stores the exercises as they are on disk, so make sure they are **unsolved** first. `dev verify` without a filter checks the whole course, and needs Docker for the exercises with a database.
 
 ## The website
 

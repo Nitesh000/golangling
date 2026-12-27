@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Nitesh000/golangling/internal/course"
+	"github.com/Nitesh000/golangling/internal/db"
 	"github.com/Nitesh000/golangling/internal/explain"
 )
 
@@ -26,13 +27,14 @@ import (
 type Status int
 
 const (
-	Pass     Status = iota
-	Build           // did not compile, or go vet objected
-	Failed          // ran, but tests failed or the program crashed
-	Output          // ran, but printed the wrong thing
-	Survived        // the learner's tests missed a planted bug
-	NoTests         // a write-the-tests exercise without tests
-	Broken          // the toolchain itself had a problem
+	Pass       Status = iota
+	Build             // did not compile, or go vet objected
+	Failed            // ran, but tests failed or the program crashed
+	Output            // ran, but printed the wrong thing
+	Survived          // the learner's tests missed a planted bug
+	NoTests           // a write-the-tests exercise without tests
+	Broken            // the toolchain itself had a problem
+	NoDatabase        // Postgres could not be started
 )
 
 // Problem is a message tied to a place in the code.
@@ -124,6 +126,11 @@ func (c Checker) checkDir(ctx context.Context, e *course.Exercise, dir string, o
 	start := time.Now()
 	ctx, cancel := context.WithTimeout(ctx, toolTimeout)
 	defer cancel()
+	if e.Database {
+		if err := db.Start(ctx, c.Course.Root); err != nil {
+			return &Result{Exercise: e, Status: NoDatabase, Raw: err.Error(), Duration: time.Since(start)}
+		}
+	}
 	tmp, err := os.MkdirTemp("", "golangling-")
 	if err != nil {
 		return broken(e, err)

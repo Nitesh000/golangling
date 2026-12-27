@@ -15,14 +15,10 @@ func Place(ctx context.Context, db *sql.DB, product string) (id int64, err error
 		return 0, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `INSERT INTO orders (product) VALUES (?)`, product)
-	if err != nil {
+	if err := tx.QueryRowContext(ctx, `INSERT INTO orders (product) VALUES ($1) RETURNING id`, product).Scan(&id); err != nil {
 		return 0, err
 	}
-	if id, err = res.LastInsertId(); err != nil {
-		return 0, err
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO outbox (event) VALUES (?)`, fmt.Sprintf("order %d placed", id)); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO outbox (event) VALUES ($1)`, fmt.Sprintf("order %d placed", id)); err != nil {
 		return 0, err
 	}
 	return id, tx.Commit()
@@ -36,7 +32,7 @@ func Relay(ctx context.Context, db *sql.DB, publish func(event string) error) er
 		id    int64
 		event string
 	}
-	rows, err := db.QueryContext(ctx, `SELECT id, event FROM outbox WHERE sent = 0 ORDER BY id LIMIT 1000`)
+	rows, err := db.QueryContext(ctx, `SELECT id, event FROM outbox WHERE NOT sent ORDER BY id LIMIT 1000`)
 	if err != nil {
 		return err
 	}
@@ -56,7 +52,7 @@ func Relay(ctx context.Context, db *sql.DB, publish func(event string) error) er
 		if err := publish(r.event); err != nil {
 			return err
 		}
-		if _, err := db.ExecContext(ctx, `UPDATE outbox SET sent = 1 WHERE id = ?`, r.id); err != nil {
+		if _, err := db.ExecContext(ctx, `UPDATE outbox SET sent = true WHERE id = $1`, r.id); err != nil {
 			return err
 		}
 	}

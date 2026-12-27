@@ -28,7 +28,7 @@ type Page struct {
 
 func Load(ctx context.Context, db *sql.DB, id int) (Page, error) {
 	p := Page{ID: id}
-	err := db.QueryRowContext(ctx, `SELECT text, version FROM pages WHERE id = ?`, id).Scan(&p.Text, &p.Version)
+	err := db.QueryRowContext(ctx, `SELECT text, version FROM pages WHERE id = $1`, id).Scan(&p.Text, &p.Version)
 	return p, err
 }
 

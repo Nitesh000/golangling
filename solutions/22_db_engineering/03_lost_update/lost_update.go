@@ -12,7 +12,7 @@ var ErrSoldOut = errors.New("sold out")
 
 // Buy takes n tickets, or returns ErrSoldOut if there aren't enough.
 func Buy(ctx context.Context, db *sql.DB, event, n int) error {
-	res, err := db.ExecContext(ctx, `UPDATE events SET left = left - ? WHERE id = ? AND left >= ?`, n, event, n)
+	res, err := db.ExecContext(ctx, `UPDATE events SET seats = seats - $1 WHERE id = $2 AND seats >= $1`, n, event)
 	if err != nil {
 		return err
 	}

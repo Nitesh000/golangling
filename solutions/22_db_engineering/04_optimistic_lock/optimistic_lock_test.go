@@ -10,16 +10,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	_ "modernc.org/sqlite"
+
+	"github.com/Nitesh000/golangling/internal/pgtest"
 )
 
 func setup(t *testing.T) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", ":memory:")
-	require.NoError(t, err)
-	db.SetMaxOpenConns(1)
-	t.Cleanup(func() { db.Close() })
-	_, err = db.Exec(`CREATE TABLE pages (id INTEGER PRIMARY KEY, text TEXT, version INTEGER); INSERT INTO pages VALUES (1, 'start', 1)`)
+	db := pgtest.Open(t)
+	_, err := db.Exec(`CREATE TABLE pages (id INTEGER PRIMARY KEY, text TEXT, version INTEGER); INSERT INTO pages VALUES (1, 'start', 1)`)
 	require.NoError(t, err)
 	return db
 }

@@ -152,7 +152,7 @@ func (a *app) verifyOne(ctx context.Context, e *course.Exercise) (problems []str
 	switch r := a.check.CheckOriginal(ctx, e); {
 	case r.OK():
 		add("the untouched exercise already passes")
-	case r.Status == check.Broken:
+	case r.Status == check.Broken || r.Status == check.NoDatabase:
 		add("the untouched exercise can't be checked:\n%s", r.Raw)
 	}
 

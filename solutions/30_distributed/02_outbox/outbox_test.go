@@ -9,17 +9,16 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	_ "modernc.org/sqlite"
+
+	"github.com/Nitesh000/golangling/internal/pgtest"
 )
 
 func setup(t *testing.T) (context.Context, *sql.DB) {
 	t.Helper()
-	db, err := sql.Open("sqlite", ":memory:")
-	require.NoError(t, err)
+	db := pgtest.Open(t)
 	db.SetMaxOpenConns(1)
-	t.Cleanup(func() { db.Close() })
-	_, err = db.Exec(`CREATE TABLE orders (id INTEGER PRIMARY KEY, product TEXT NOT NULL);
-		CREATE TABLE outbox (id INTEGER PRIMARY KEY, event TEXT NOT NULL, sent INTEGER DEFAULT 0);`)
+	_, err := db.Exec(`CREATE TABLE orders (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, product TEXT NOT NULL);
+		CREATE TABLE outbox (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, event TEXT NOT NULL, sent BOOLEAN NOT NULL DEFAULT false);`)
 	require.NoError(t, err)
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	t.Cleanup(cancel)

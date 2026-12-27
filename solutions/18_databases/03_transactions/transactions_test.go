@@ -1,20 +1,17 @@
 package transactions
 
 import (
-	"database/sql"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	_ "modernc.org/sqlite"
+
+	"github.com/Nitesh000/golangling/internal/pgtest"
 )
 
 func TestTransfer(t *testing.T) {
-	db, err := sql.Open("sqlite", ":memory:")
-	require.NoError(t, err)
-	db.SetMaxOpenConns(1)
-	defer db.Close()
-	_, err = db.Exec(`CREATE TABLE accounts (name TEXT PRIMARY KEY, balance INTEGER); INSERT INTO accounts VALUES ('ada', 100), ('bob', 0)`)
+	db := pgtest.Open(t)
+	_, err := db.Exec(`CREATE TABLE accounts (name TEXT PRIMARY KEY, balance INTEGER); INSERT INTO accounts VALUES ('ada', 100), ('bob', 0)`)
 	require.NoError(t, err)
 
 	balances := func() (a, b int) {

@@ -25,9 +25,9 @@ var (
 
 func Transfer(ctx context.Context, db *sql.DB, from, to string, amount int) error {
 	// TODO: this is dangerous!
-	if _, err := db.ExecContext(ctx, `UPDATE accounts SET balance = balance - ? WHERE name = ?`, amount, from); err != nil {
+	if _, err := db.ExecContext(ctx, `UPDATE accounts SET balance = balance - $1 WHERE name = $2`, amount, from); err != nil {
 		return err
 	}
-	_, err := db.ExecContext(ctx, `UPDATE accounts SET balance = balance + ? WHERE name = ?`, amount, to)
+	_, err := db.ExecContext(ctx, `UPDATE accounts SET balance = balance + $1 WHERE name = $2`, amount, to)
 	return err
 }

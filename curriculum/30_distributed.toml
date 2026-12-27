@@ -26,12 +26,13 @@ title = "Save and tell, or neither"
 kind = "complete"
 mode = "test"
 level = 4
+database = true
 edit = ["outbox.go"]
 concepts = ["transactional outbox", "dual writes", "at-least-once delivery", "event-driven microservices"]
 docs = ["https://microservices.io/patterns/data/transactional-outbox.html"]
 hints = [
-  'Place: one transaction with two INSERTs, one into orders and one into outbox. Either both rows exist afterwards, or none.',
-  'Relay: read the unsent rows ordered by id, and close the rows before you go on, because there is just one connection. Then for each: publish, and mark it as sent with `UPDATE outbox SET sent = 1 WHERE id = ?`.',
+  'Place: one transaction with two INSERTs, one into orders (with `RETURNING id`) and one into outbox. Either both rows exist afterwards, or none.',
+  'Relay: read the unsent rows ordered by id, and close the rows before you go on, because there is just one connection. Then for each: publish, and mark it as sent with `UPDATE outbox SET sent = true WHERE id = $1`.',
   'Publish first, then mark. The other way round an event is lost if the program dies in between. This way it is sent twice, and the receiver has to cope with that (see the next exercise).',
   'Stop at the first error, or later events overtake earlier ones.',
 ]

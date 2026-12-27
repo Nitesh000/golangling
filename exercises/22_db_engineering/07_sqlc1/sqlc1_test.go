@@ -1,13 +1,13 @@
 package sqlc1
 
 import (
-	"database/sql"
 	_ "embed"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	_ "modernc.org/sqlite"
+
+	"github.com/Nitesh000/golangling/internal/pgtest"
 )
 
 //go:embed schema.sql
@@ -15,11 +15,8 @@ var schema string
 
 func setup(t *testing.T) *Bank {
 	t.Helper()
-	db, err := sql.Open("sqlite", ":memory:")
-	require.NoError(t, err)
-	db.SetMaxOpenConns(1)
-	t.Cleanup(func() { db.Close() })
-	_, err = db.Exec(schema + `INSERT INTO accounts VALUES (1, 'Ada', 100), (2, 'Bob', 0);`)
+	db := pgtest.Open(t)
+	_, err := db.Exec(schema + `INSERT INTO accounts VALUES (1, 'Ada', 100), (2, 'Bob', 0);`)
 	require.NoError(t, err)
 	return NewBank(db)
 }

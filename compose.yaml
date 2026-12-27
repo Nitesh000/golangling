@@ -1,0 +1,20 @@
+# The Postgres that the database exercises use. golangling starts it when an
+# exercise needs it. By hand: go run . db start, and go run . db stop.
+name: golangling
+services:
+  postgres:
+    image: postgres:18-alpine
+    # The data is only for tests, so speed matters more than safety.
+    command: postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=200
+    environment:
+      POSTGRES_USER: gopher
+      POSTGRES_PASSWORD: gopher
+      POSTGRES_DB: golangling
+    ports:
+      - "127.0.0.1:${GOLANGLING_DB_PORT:-15432}:5432" # only reachable from this computer
+    tmpfs:
+      - /var/lib/postgresql # in memory: nothing is left behind after a stop
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U gopher -d golangling
+      interval: 1s
+      retries: 60

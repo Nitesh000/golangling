@@ -3,12 +3,12 @@
 package golangmigrate
 
 import (
-	"database/sql"
 	"embed"
 	"errors"
+	"strings"
 
 	"github.com/golang-migrate/migrate/v4"
-	"github.com/golang-migrate/migrate/v4/database/sqlite"
+	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5" // for pgx5://
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 )
 
@@ -16,12 +16,13 @@ import (
 var files embed.FS
 
 // Up brings the database to the newest version. If it is there already, that is
-// not an error.
-func Up(db *sql.DB) error {
-	m, err := open(db)
+// not an error. url looks like "postgres://user:password@localhost/shop".
+func Up(url string) error {
+	m, err := open(url)
 	if err != nil {
 		return err
 	}
+	defer m.Close()
 	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
 		return err
 	}
@@ -29,22 +30,19 @@ func Up(db *sql.DB) error {
 }
 
 // Undo takes back the last step.
-func Undo(db *sql.DB) error {
-	m, err := open(db)
+func Undo(url string) error {
+	m, err := open(url)
 	if err != nil {
 		return err
 	}
+	defer m.Close()
 	return m.Steps(-1)
 }
 
-func open(db *sql.DB) (*migrate.Migrate, error) {
+func open(url string) (*migrate.Migrate, error) {
 	src, err := iofs.New(files, "migrations")
 	if err != nil {
 		return nil, err
 	}
-	drv, err := sqlite.WithInstance(db, &sqlite.Config{})
-	if err != nil {
-		return nil, err
-	}
-	return migrate.NewWithInstance("iofs", src, "sqlite", drv)
+	return migrate.NewWithSourceInstance("iofs", src, "pgx5"+strings.TrimPrefix(url, "postgres"))
 }

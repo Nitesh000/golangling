@@ -3,19 +3,18 @@ package gorm1
 import (
 	"testing"
 
-	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+
+	"github.com/Nitesh000/golangling/internal/pgtest"
 )
 
 func open(t *testing.T) (*gorm.DB, *int) {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Discard})
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: pgtest.Open(t)}), &gorm.Config{Logger: logger.Discard})
 	require.NoError(t, err)
-	raw, _ := db.DB()
-	raw.SetMaxOpenConns(1)
-	t.Cleanup(func() { raw.Close() })
 	require.NoError(t, db.AutoMigrate(&User{}, &Post{}))
 	queries := 0
 	count := func(*gorm.DB) { queries++ }

@@ -10,7 +10,7 @@ type Account struct {
 	Balance int64
 }
 
-const getAccount = `SELECT id, owner, balance FROM accounts WHERE id = ?`
+const getAccount = `SELECT id, owner, balance FROM accounts WHERE id = $1`
 
 func (q *Queries) GetAccount(ctx context.Context, id int64) (Account, error) {
 	row := q.db.QueryRowContext(ctx, getAccount, id)
@@ -19,8 +19,8 @@ func (q *Queries) GetAccount(ctx context.Context, id int64) (Account, error) {
 	return i, err
 }
 
-const addBalance = `UPDATE accounts SET balance = balance + ?1
-WHERE id = ?2 AND balance + ?1 >= 0`
+const addBalance = `UPDATE accounts SET balance = balance + $1
+WHERE id = $2 AND balance + $1 >= 0`
 
 type AddBalanceParams struct {
 	Amount int64
@@ -35,7 +35,7 @@ func (q *Queries) AddBalance(ctx context.Context, arg AddBalanceParams) (int64, 
 	return result.RowsAffected()
 }
 
-const addJournal = `INSERT INTO journal (from_id, to_id, amount) VALUES (?, ?, ?)`
+const addJournal = `INSERT INTO journal (from_id, to_id, amount) VALUES ($1, $2, $3)`
 
 type AddJournalParams struct {
 	FromID int64

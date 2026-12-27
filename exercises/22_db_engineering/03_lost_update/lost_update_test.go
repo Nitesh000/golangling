@@ -9,16 +9,16 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	_ "modernc.org/sqlite"
+
+	"github.com/Nitesh000/golangling/internal/pgtest"
 )
 
 func setup(t *testing.T, left int) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", ":memory:")
+	db := pgtest.Open(t)
+	_, err := db.Exec(`CREATE TABLE events (id INTEGER PRIMARY KEY, seats INTEGER)`)
 	require.NoError(t, err)
-	db.SetMaxOpenConns(1)
-	t.Cleanup(func() { db.Close() })
-	_, err = db.Exec(`CREATE TABLE events (id INTEGER PRIMARY KEY, left INTEGER); INSERT INTO events VALUES (1, ?), (2, 500)`, left)
+	_, err = db.Exec(`INSERT INTO events VALUES (1, $1), (2, 500)`, left)
 	require.NoError(t, err)
 	return db
 }
@@ -43,8 +43,8 @@ func TestCrowd(t *testing.T) {
 	assert.EqualValues(t, 10, sold.Load(), "there were 10 tickets")
 	assert.EqualValues(t, 30, refused.Load())
 	var left, other int
-	require.NoError(t, db.QueryRow(`SELECT left FROM events WHERE id = 1`).Scan(&left))
-	require.NoError(t, db.QueryRow(`SELECT left FROM events WHERE id = 2`).Scan(&other))
+	require.NoError(t, db.QueryRow(`SELECT seats FROM events WHERE id = 1`).Scan(&left))
+	require.NoError(t, db.QueryRow(`SELECT seats FROM events WHERE id = 2`).Scan(&other))
 	assert.Equal(t, 0, left)
 	assert.Equal(t, 500, other, "another event was changed")
 }

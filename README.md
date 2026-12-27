@@ -25,7 +25,7 @@ Golangling is a set of small Go programs that are broken, unfinished or slow. Yo
 
 ## Get started
 
-You need [Go](https://go.dev/dl/) 1.26 or newer and Git. There is no database, Docker or C compiler to set up.
+You need [Go](https://go.dev/dl/) 1.26 or newer and Git. For 14 of the exercises, from chapter 18 on, you also need [Docker](https://docs.docker.com/get-started/get-docker/): they use a real Postgres, which golangling starts for you.
 
 ```sh
 git clone https://github.com/Nitesh000/golangling.git
@@ -82,6 +82,7 @@ The dashboard does everything, but each step is also a command. Leave out the ex
 | `go run . stats` | Show XP, rank, streak and progress per chapter |
 | `go run . reset <exercise>` | Start an exercise over. Your version is backed up first |
 | `go run . doctor` | Check that your setup works |
+| `go run . db start` or `stop` | Start or stop the Postgres for the database exercises |
 
 Tired of typing `go run .`? Run `go install .` once and use `golangling check` instead.
 
@@ -177,7 +178,7 @@ The chapters build on each other, so the best route is from top to bottom. You c
 
 | For | Packages |
 |---|---|
-| Testing | [testify](https://github.com/stretchr/testify) with its mocks, [go-cmp](https://github.com/google/go-cmp), [pgxmock](https://github.com/pashagolub/pgxmock) |
+| Testing | [testify](https://github.com/stretchr/testify) with its mocks, [go-cmp](https://github.com/google/go-cmp) |
 | Everyday tools | [uuid](https://github.com/google/uuid), [decimal](https://github.com/shopspring/decimal), [lo](https://github.com/samber/lo), [fsnotify](https://github.com/fsnotify/fsnotify) |
 | Concurrency | [errgroup](https://pkg.go.dev/golang.org/x/sync/errgroup), [singleflight](https://pkg.go.dev/golang.org/x/sync/singleflight), [x/time/rate](https://pkg.go.dev/golang.org/x/time/rate) |
 | Command-line tools and config | [cobra](https://github.com/spf13/cobra), [viper](https://github.com/spf13/viper), [validator](https://github.com/go-playground/validator), [cron](https://github.com/robfig/cron) |
@@ -185,7 +186,15 @@ The chapters build on each other, so the best route is from top to bottom. You c
 | Data | `database/sql`, [sqlx](https://github.com/jmoiron/sqlx), [GORM](https://gorm.io), [go-redis](https://github.com/redis/go-redis), [pgx](https://github.com/jackc/pgx), [golang-migrate](https://github.com/golang-migrate/migrate), code in the style of [sqlc](https://sqlc.dev) |
 | Services | [gRPC](https://grpc.io/docs/languages/go/), [zap](https://github.com/uber-go/zap), [Prometheus](https://github.com/prometheus/client_golang), [OpenTelemetry](https://opentelemetry.io/docs/languages/go/) |
 
-Databases and servers run in memory inside the tests, so everything works offline once the packages are downloaded.
+Everything works offline once the packages are downloaded.
+
+### Postgres in Docker
+
+14 exercises on SQL use a real Postgres. When you reach the first one, golangling downloads it (about 125 MB) and starts it with the settings in [compose.yaml](compose.yaml). Its data is only kept in memory. `go run . db stop` removes the container.
+
+- **The port 15432 is taken?** Set `GOLANGLING_DB_PORT` to another one.
+- **You'd rather use your own Postgres?** Set `GOLANGLING_DB` to its address, like `postgres://user:password@localhost/test`. Each test creates a schema of its own there and deletes it afterwards.
+- **No Docker?** Skip these exercises with `go run . goto <exercise>`. All others work without it.
 
 ## Where things are
 

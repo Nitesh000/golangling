@@ -6,15 +6,13 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	_ "modernc.org/sqlite"
+
+	"github.com/Nitesh000/golangling/internal/pgtest"
 )
 
 func open(t *testing.T) *sql.DB {
-	db, err := sql.Open("sqlite", ":memory:")
-	require.NoError(t, err)
-	db.SetMaxOpenConns(1)
-	t.Cleanup(func() { db.Close() })
-	_, err = db.Exec(`CREATE TABLE users (name TEXT, age INTEGER, password TEXT);
+	db := pgtest.Open(t)
+	_, err := db.Exec(`CREATE TABLE users (name TEXT, age INTEGER, password TEXT);
 		INSERT INTO users VALUES ('ada', 36, 'pw1'), ('bob', 20, 'pw2'), ('barb', 50, 'pw3')`)
 	require.NoError(t, err)
 	return db
@@ -42,7 +40,7 @@ func TestSearch(t *testing.T) {
 	got, err = Search(db, "x' UNION SELECT password FROM users --", "name")
 	assert.NoError(t, err)
 	assert.Empty(t, got, "the search leaked passwords")
-	got, err = Search(db, "b", "(CASE WHEN (SELECT password FROM users LIMIT 1) = 'pw1' THEN age ELSE name END)")
+	got, err = Search(db, "b", "(CASE WHEN (SELECT password FROM users LIMIT 1) = 'pw1' THEN age::text ELSE name END)")
 	assert.NoError(t, err)
 	assert.Equal(t, []string{"barb", "bob"}, got, "the sort order can be abused to read data")
 }

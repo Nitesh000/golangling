@@ -40,6 +40,7 @@ type Exercise struct {
 	Mode     Mode     `toml:"mode"`
 	Level    int      `toml:"level"`
 	Race     bool     `toml:"race,omitempty"`
+	Database bool     `toml:"database,omitempty"` // needs the Postgres from compose.yaml
 	Edit     []string `toml:"edit"`
 	Concepts []string `toml:"concepts"`
 	Docs     []string `toml:"docs"`

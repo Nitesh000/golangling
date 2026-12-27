@@ -1,20 +1,18 @@
 package sql1
 
 import (
-	"database/sql"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	_ "modernc.org/sqlite" // registers the driver "sqlite"
+
+	"github.com/Nitesh000/golangling/internal/pgtest"
 )
 
 func newStore(t *testing.T) *Store {
-	db, err := sql.Open("sqlite", ":memory:")
-	require.NoError(t, err)
-	db.SetMaxOpenConns(1) // each connection would get its own memory database
-	t.Cleanup(func() { db.Close() })
-	_, err = db.Exec(`CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT NOT NULL, year INTEGER NOT NULL)`)
+	db := pgtest.Open(t)
+	db.SetMaxOpenConns(1) // so that a forgotten rows.Close is noticed
+	_, err := db.Exec(`CREATE TABLE books (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, title TEXT NOT NULL, year INTEGER NOT NULL)`)
 	require.NoError(t, err)
 	return &Store{db}
 }

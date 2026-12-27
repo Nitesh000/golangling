@@ -6,10 +6,9 @@
 //
 //	pool, err := pgxpool.New(ctx, "postgres://user:password@localhost/shop")
 //
-// The tests replace the database by pgxmock, so you need no Postgres here. They
-// check the SQL that you send.
+// YOUR TASK: write Find and Add. The table is
 //
-// YOUR TASK: write Find and Add. The table is users(id, name, email).
+//	users(id BIGINT GENERATED ALWAYS AS IDENTITY, name VARCHAR(20), email TEXT UNIQUE)
 //
 // Check it:  go run . check pgx1
 // Stuck?     go run . hint pgx1

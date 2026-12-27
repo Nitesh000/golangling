@@ -10,14 +10,15 @@ title = "Read the query plan"
 kind = "optimize"
 mode = "test"
 level = 3
+database = true
 edit = ["db_indexes.go"]
-concepts = ["indexes", "EXPLAIN QUERY PLAN", "covering indexes", "sargable conditions"]
-docs = ["https://use-the-index-luke.com", "https://www.sqlite.org/eqp.html"]
+concepts = ["indexes", "EXPLAIN", "covering indexes", "sargable conditions"]
+docs = ["https://use-the-index-luke.com", "https://www.postgresql.org/docs/current/using-explain.html"]
 hints = [
-  'SCAN reads the whole table. SEARCH ... USING INDEX jumps to the right rows. USE TEMP B-TREE FOR ORDER BY means that the result has to be sorted afterwards.',
-  'For "one customer, newest first" an index on (customer_id, created) is found by the first column and is already in the order of the second.',
-  '''A function around a column, like `date(created) = ?`, can't use an index on that column. Ask for a range instead: `created >= ? AND created < date(?, '+1 day')`. With the same day for both placeholders you can write `?1` twice.''',
-  'If an index holds every column that the query needs, the database never visits the table. For the revenue query that is (created, total).',
+  '"Seq Scan" reads the whole table. "Index Scan" jumps to the right rows. "Sort" means that the rows have to be sorted afterwards.',
+  'For "one customer, newest first" an index on (customer_id, created) is found by the first column and is already in the order of the second. Postgres can also read it backwards.',
+  '''A function or a cast around a column, like `created::date = $1`, can't use an index on that column. Ask for a range instead: `created >= $1::date AND created < $1::date + 1`.''',
+  '''If an index holds every column that the query needs, the database doesn't have to visit the table: "Index Only Scan". For the revenue query that is (created, total).''',
 ]
 
 [[exercise]]
@@ -27,6 +28,7 @@ title = "Bug hunt: the database that stops answering"
 kind = "debug"
 mode = "test"
 level = 3
+database = true
 edit = ["pool_leak.go"]
 concepts = ["connection pool", "rows.Close", "SetMaxOpenConns", "DB.Stats"]
 docs = ["https://go.dev/doc/database/manage-connections", "https://pkg.go.dev/database/sql#DBStats"]
@@ -45,12 +47,13 @@ kind = "debug"
 mode = "test"
 level = 3
 race = true
+database = true
 edit = ["lost_update.go"]
 concepts = ["lost updates", "isolation levels", "atomic UPDATE", "pessimistic locking"]
 docs = ["https://www.postgresql.org/docs/current/transaction-iso.html", "https://pkg.go.dev/database/sql#TxOptions"]
 hints = [
   '''Two buyers read "1 left" at the same time. Both see that it is enough, and both write 0. A transaction alone doesn't prevent that at the usual level READ COMMITTED.''',
-  'Let the database check and change in ONE statement: `UPDATE events SET left = left - ? WHERE id = ? AND left >= ?`.',
+  'Let the database check and change in ONE statement: `UPDATE events SET seats = seats - $1 WHERE id = $2 AND seats >= $1`.',
   '''`RowsAffected()` tells you whether it worked. 0 rows means that there weren't enough tickets.''',
 ]
 
@@ -62,11 +65,12 @@ kind = "complete"
 mode = "test"
 level = 3
 race = true
+database = true
 edit = ["optimistic_lock.go"]
 concepts = ["optimistic locking", "version columns", "compare-and-swap", "retries"]
 docs = ["https://pkg.go.dev/database/sql#Result"]
 hints = [
-  'Save: `UPDATE pages SET text = ?, version = version + 1 WHERE id = ? AND version = ?`. If no row has changed, somebody else has saved in the meantime: ErrConflict.',
+  'Save: `UPDATE pages SET text = $1, version = version + 1 WHERE id = $2 AND version = $3`. If no row has changed, somebody else has saved in the meantime: ErrConflict.',
   'Edit: loop. Load the page, call change on its text, Save. On ErrConflict start again with a FRESH page. Every other result ends the loop.',
   'Check ctx.Err() in the loop, or it might never end.',
 ]
@@ -78,6 +82,7 @@ title = "pgx: Postgres without a detour"
 kind = "complete"
 mode = "test"
 level = 3
+database = true
 edit = ["pgx1.go"]
 concepts = ["jackc/pgx", "CollectRows", "RowToStructByName", "pgconn.PgError"]
 docs = ["https://pkg.go.dev/github.com/jackc/pgx/v5", "https://www.postgresql.org/docs/current/errcodes-appendix.html"]
@@ -111,6 +116,7 @@ title = "sqlc: let SQL write your Go"
 kind = "complete"
 mode = "test"
 level = 2
+database = true
 edit = ["sqlc1.go"]
 concepts = ["sqlc", "generated code", "WithTx", "services on top of queries"]
 docs = ["https://docs.sqlc.dev", "https://docs.sqlc.dev/en/stable/howto/transactions.html"]
@@ -127,12 +133,13 @@ title = "golang-migrate: up, down, done"
 kind = "complete"
 mode = "test"
 level = 3
+database = true
 edit = ["golang_migrate.go", "migrations/000002_email.up.sql", "migrations/000002_email.down.sql"]
 concepts = ["golang-migrate", "up and down migrations", "embed", "expand and contract"]
 docs = ["https://pkg.go.dev/github.com/golang-migrate/migrate/v4", "https://github.com/golang-migrate/migrate/blob/master/MIGRATIONS.md"]
 hints = [
-  'The source comes from the embedded files: `src, err := iofs.New(files, "migrations")`. The database driver is `sqlite.WithInstance(db, &sqlite.Config{})`.',
-  'Both together: `m, err := migrate.NewWithInstance("iofs", src, "sqlite", drv)`.',
+  'The source comes from the embedded files: `src, err := iofs.New(files, "migrations")`. For the database, import `_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"`, which registers addresses that start with pgx5://.',
+  'Both together: `m, err := migrate.NewWithSourceInstance("iofs", src, url)`, where url starts with pgx5:// instead of postgres://. Close m when you are done, or its connections stay open.',
   '''`m.Up()` returns migrate.ErrNoChange if there is nothing to do. That happens on nearly every start, and it isn't an error for you.''',
   'Undo goes one step back: `m.Steps(-1)`. For the new column, up is `ALTER TABLE users ADD COLUMN email TEXT;` and down is `ALTER TABLE users DROP COLUMN email;`.',
 ]

@@ -142,6 +142,9 @@ func Result(r *check.Result, root string, width int) string {
 	case check.NoTests:
 		line("%s%s", Bad.Bold(true).Render("✗ No tests found yet"), took)
 		line("%s", Prose("Write a function that starts with `Test` and takes `t *testing.T`.", width))
+	case check.NoDatabase:
+		line("%s", Bad.Bold(true).Render("✗ The database isn't ready"))
+		line("%s", Prose(strings.TrimSpace(r.Raw), width))
 	case check.Broken:
 		line("%s", Bad.Bold(true).Render("✗ The Go toolchain couldn't check this"))
 		line("%s", strings.TrimSpace(r.Raw))

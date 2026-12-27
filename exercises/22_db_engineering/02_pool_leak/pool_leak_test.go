@@ -8,15 +8,15 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	_ "modernc.org/sqlite"
+
+	"github.com/Nitesh000/golangling/internal/pgtest"
 )
 
 func setup(t *testing.T) (context.Context, *sql.DB) {
 	t.Helper()
-	db, err := sql.Open("sqlite", ":memory:")
-	require.NoError(t, err)
+	db := pgtest.Open(t)
 	db.SetMaxOpenConns(1)
-	_, err = db.Exec(`
+	_, err := db.Exec(`
 		CREATE TABLE authors (id INTEGER PRIMARY KEY, name TEXT);
 		CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT, author_id INTEGER);
 		INSERT INTO authors VALUES (1, 'Herbert'), (2, 'Le Guin');

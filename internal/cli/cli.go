@@ -19,6 +19,7 @@ import (
 
 	"github.com/Nitesh000/golangling/internal/check"
 	"github.com/Nitesh000/golangling/internal/course"
+	"github.com/Nitesh000/golangling/internal/db"
 	"github.com/Nitesh000/golangling/internal/editor"
 	"github.com/Nitesh000/golangling/internal/state"
 	"github.com/Nitesh000/golangling/internal/tui"
@@ -38,6 +39,7 @@ const usage = `golangling: learn Go by doing, in your own editor
   go run . stats              progress per chapter
   go run . reset <exercise>   start an exercise over (your version is backed up)
   go run . doctor             check that your setup works
+  go run . db start|stop      the Postgres for the database chapters (needs Docker)
 
 An exercise can be given by name (slices1), number (23) or path
 (exercises/04_collections/02_slices). Part of a name is enough.
@@ -168,6 +170,8 @@ func run(ctx context.Context, args []string) error {
 		return a.reset(pos)
 	case "doctor":
 		return a.doctor(ctx)
+	case "db":
+		return a.db(ctx, pos)
 	case "dev":
 		return a.dev(ctx, pos)
 	}
@@ -191,12 +195,16 @@ func (a *app) checkOne(ctx context.Context, pos []string, raw bool) error {
 	a.println(ui.Header(e, len(a.course.All)))
 	a.println(ui.Accent.Render(e.MainFile()))
 	a.println()
+	if e.Database && !db.Own() && !db.Running() {
+		a.println(ui.Dim.Render(startingDB))
+		a.println()
+	}
 	r := a.check.Check(ctx, e)
 	if ctx.Err() != nil {
 		return errors.New("stopped")
 	}
 	a.state.Current, a.state.Advanced = e.ID, false
-	if !r.OK() {
+	if !r.OK() && r.Status != check.NoDatabase {
 		if !a.state.Solved(e.ID) {
 			a.state.Get(e.ID).Attempts++
 		}
@@ -207,6 +215,9 @@ func (a *app) checkOne(ctx context.Context, pos []string, raw bool) error {
 	}
 	a.println(ui.Result(r, a.course.Root, a.width))
 	a.println()
+	if r.Status == check.NoDatabase {
+		return errFailed
+	}
 	if !r.OK() {
 		a.println(ui.Dim.Render("Stuck? go run . hint " + e.ID))
 		if err := a.state.Save(); err != nil {
@@ -336,6 +347,35 @@ func (a *app) open(pos []string) error {
 	return cmd.Run()
 }
 
+const startingDB = "Starting Postgres in Docker. The first time it is downloaded (about 125 MB)…"
+
+func (a *app) db(ctx context.Context, pos []string) error {
+	what := ""
+	if len(pos) > 0 {
+		what = pos[0]
+	}
+	switch {
+	case what != "start" && what != "stop":
+		return errors.New("usage: go run . db start, or go run . db stop")
+	case db.Own():
+		return errors.New("GOLANGLING_DB is set, so golangling uses your own Postgres and leaves it alone")
+	case what == "stop":
+		if err := db.Stop(ctx, a.course.Root); err != nil {
+			return err
+		}
+		a.println(ui.Good.Render("✓"), "Postgres is stopped. The next database exercise starts it again.")
+		return nil
+	}
+	if !db.Running() {
+		a.println(ui.Dim.Render(startingDB))
+	}
+	if err := db.Start(ctx, a.course.Root); err != nil {
+		return err
+	}
+	a.println(ui.Good.Render("✓"), "Postgres is ready: "+db.URL())
+	return nil
+}
+
 func (a *app) list(pos []string) error {
 	cur := a.state.CurrentExercise(a.course)
 	shown := 0
@@ -420,6 +460,9 @@ func (a *app) doctor(ctx context.Context) error {
 	}
 	report(r.OK(), "Building and testing works", "Checking a known-good solution failed:\n"+r.Raw)
 	report(len(r.Notes) == 0, "Race detector", "Optional. The concurrency chapter is better with it, but it needs a C compiler ("+cHelp()+").")
+
+	docker := exec.CommandContext(ctx, "docker", "compose", "version").Run() == nil && exec.CommandContext(ctx, "docker", "info").Run() == nil
+	report(docker || db.Own(), "Docker", "Not needed until the database chapters. They use Postgres in Docker: https://docs.docker.com/get-started/get-docker/")
 
 	cmd, _ := editor.Command("x")
 	name := "none found"

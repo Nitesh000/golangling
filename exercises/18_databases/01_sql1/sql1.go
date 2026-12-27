@@ -1,11 +1,12 @@
 // sql1: database/sql: the basics
 //
-// database/sql is Go's common interface to all SQL databases. We use SQLite in
-// memory; with Postgres or MySQL only the driver and the placeholders change.
+// database/sql is Go's common interface to all SQL databases. We use Postgres,
+// the most popular one for Go services. golangling runs it in Docker for you.
+// Its placeholders are $1, $2 and so on. (In MySQL and SQLite they are ?.)
 //
 // YOUR TASK: complete the store. The table exists already:
 //
-//	books(id INTEGER PRIMARY KEY, title TEXT, year INTEGER)
+//	books(id BIGINT GENERATED ALWAYS AS IDENTITY, title TEXT, year INTEGER)
 //
 // Check it:  go run . check sql1
 // Stuck?     go run . hint sql1

@@ -67,7 +67,7 @@ type question struct{ Q, A string }
 var questions = []question{
 	{"Do I need to know Go already?", "No. The first exercise is a program with a missing quote. If you have never programmed at all, keep the Tour of Go open next to it."},
 	{"Do I have to use a special editor?", "No. You clone the repository and work in the editor you like: VS Code, GoLand, Vim, Zed or anything else. Golangling watches the files and checks them when you save."},
-	{"What do I need to install?", "Only Go and Git. Databases, Redis and gRPC run in memory inside the tests, so there is nothing else to set up."},
+	{"What do I need to install?", "Go and Git. 14 exercises on SQL, from chapter 18 on, use a real Postgres in Docker, which golangling starts for you. All others work without Docker."},
 	{"What if I get stuck?", "Every exercise has several hints that go from a nudge to nearly the answer, and a complete solution with comments. Compiler errors are explained in plain English."},
 	{"Which packages will I learn?", "testify, go-cmp, uuid, decimal, lo, errgroup, singleflight, cobra, viper, validator, zap, cron, chi, gin, bcrypt, JWT, gorilla/websocket, sqlx, GORM, go-redis, pgx, sqlc, golang-migrate, fsnotify, gRPC, x/time/rate, Prometheus and OpenTelemetry."},
 	{"Is it free?", "Yes. The whole course is on GitHub, and you can work offline once the packages are downloaded."},

@@ -20,7 +20,7 @@ func Transfer(ctx context.Context, db *sql.DB, from, to string, amount int) erro
 	}
 	defer tx.Rollback() // does nothing after Commit
 
-	res, err := tx.ExecContext(ctx, `UPDATE accounts SET balance = balance - ? WHERE name = ? AND balance >= ?`, amount, from, amount)
+	res, err := tx.ExecContext(ctx, `UPDATE accounts SET balance = balance - $1 WHERE name = $2 AND balance >= $1`, amount, from)
 	if err != nil {
 		return err
 	}
@@ -30,7 +30,7 @@ func Transfer(ctx context.Context, db *sql.DB, from, to string, amount int) erro
 		return ErrFunds
 	}
 
-	res, err = tx.ExecContext(ctx, `UPDATE accounts SET balance = balance + ? WHERE name = ?`, amount, to)
+	res, err = tx.ExecContext(ctx, `UPDATE accounts SET balance = balance + $1 WHERE name = $2`, amount, to)
 	if err != nil {
 		return err
 	}

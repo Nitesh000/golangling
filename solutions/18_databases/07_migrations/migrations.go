@@ -43,13 +43,13 @@ func apply(ctx context.Context, db *sql.DB, files fs.FS, name string) (bool, err
 	defer tx.Rollback()
 
 	var known bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE name = ?)`, name).Scan(&known); err != nil || known {
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE name = $1)`, name).Scan(&known); err != nil || known {
 		return false, err
 	}
 	if _, err := tx.ExecContext(ctx, string(script)); err != nil {
 		return false, err
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations (name) VALUES (?)`, name); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations (name) VALUES ($1)`, name); err != nil {
 		return false, err
 	}
 	return true, tx.Commit()
