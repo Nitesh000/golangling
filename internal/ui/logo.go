@@ -6,13 +6,15 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// Logo is the plain text logo, also used by the website and the README.
-const Logo = `  _.-----._                 _                   _ _
- (_ O   O _)     __ _  ___ | | __ _ _ __   __ _| (_)_ __   __ _
+// Logo is the plain text logo, also used by the website and the README. The
+// README centres each line, so all lines need the same length: keep the spaces
+// at the end.
+const Logo = `  _.-----._                 _                   _ _             
+ (_ O   O _)     __ _  ___ | | __ _ _ __   __ _| (_)_ __   __ _ 
   |  (_)  |     / _` + "`" + ` |/ _ \| |/ _` + "`" + ` | '_ \ / _` + "`" + ` | | | '_ \ / _` + "`" + ` |
   |  |U|  |    | (_| | (_) | | (_| | | | | (_| | | | | | | (_| |
  o|       |o    \__, |\___/|_|\__,_|_| |_|\__, |_|_|_| |_|\__, |
-  '._____.'     |___/                     |___/           |___/`
+  '._____.'     |___/                     |___/           |___/ `
 
 // logoSplit is the column where the gopher ends and the lettering begins.
 const logoSplit = 13

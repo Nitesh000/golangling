@@ -15,3 +15,13 @@ func TestReadmeShowsTheLogo(t *testing.T) {
 		t.Error("README.md doesn't contain ui.Logo")
 	}
 }
+
+// Centred lines of different lengths would shift against each other.
+func TestLogoLinesAreEquallyLong(t *testing.T) {
+	lines := strings.Split(Logo, "\n")
+	for i, line := range lines {
+		if len(line) != len(lines[0]) {
+			t.Errorf("line %d has %d characters, line 1 has %d", i+1, len(line), len(lines[0]))
+		}
+	}
+}
